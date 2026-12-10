@@ -1,38 +1,38 @@
 {
   "schema_version": 1,
-  "last_run": "2026-12-09T06:54:32.097184+00:00",
-  "scan_date": "2026-12-08",
+  "last_run": "2026-12-10T10:41:18.321956+00:00",
+  "scan_date": "2026-12-09",
   "generation": {
     "status": "failed",
-    "started_at": "2026-12-09T06:54:32.031206+00:00",
-    "finished_at": "2026-12-09T06:54:32.082879+00:00",
-    "duration_ms": 51,
+    "started_at": "2026-12-10T10:41:18.256869+00:00",
+    "finished_at": "2026-12-10T10:41:18.305064+00:00",
+    "duration_ms": 48,
     "error": "Missing required 9router configuration: NINEROUTER_API_KEY, NINEROUTER_MODEL, NINEROUTER_BASE_URL. These must be set as environment variables \u2014 see docs/AI_LAB_ARCHITECTURE.md for what's known/unknown about 9router's API contract."
   },
   "resolution": {
     "status": "ok",
-    "started_at": "2026-12-09T06:54:32.082911+00:00",
-    "finished_at": "2026-12-09T06:54:32.086015+00:00",
+    "started_at": "2026-12-10T10:41:18.305084+00:00",
+    "finished_at": "2026-12-10T10:41:18.308933+00:00",
     "duration_ms": 3
   },
   "reflection": {
     "status": "skipped",
-    "started_at": "2026-12-09T06:54:32.086031+00:00",
-    "finished_at": "2026-12-09T06:54:32.088920+00:00",
-    "duration_ms": 2,
+    "started_at": "2026-12-10T10:41:18.308948+00:00",
+    "finished_at": "2026-12-10T10:41:18.312422+00:00",
+    "duration_ms": 3,
     "reason": "insufficient resolved recommendations"
   },
   "hypothesis": {
     "status": "skipped",
-    "started_at": "2026-12-09T06:54:32.088933+00:00",
-    "finished_at": "2026-12-09T06:54:32.093050+00:00",
+    "started_at": "2026-12-10T10:41:18.312434+00:00",
+    "finished_at": "2026-12-10T10:41:18.317351+00:00",
     "duration_ms": 4,
     "reason": "no gated reflection observations to seed from, or no candidate cleared validation"
   },
   "knowledge_base": {
     "status": "skipped",
-    "started_at": "2026-12-09T06:54:32.093061+00:00",
-    "finished_at": "2026-12-09T06:54:32.097168+00:00",
+    "started_at": "2026-12-10T10:41:18.317366+00:00",
+    "finished_at": "2026-12-10T10:41:18.321942+00:00",
     "duration_ms": 4,
     "reason": "no validated hypotheses available to curate"
   }
