@@ -1,0 +1,2 @@
+signal_date,eval_date,strategy,ticker,signal,prev,open,close,high,pct_high,pct_close,wl_high,wl_close,status
+2026-12-09,2026-12-11,scalping,ARTA.JK,SCALPING_HIGH,2390.0,2280.0,2260.0,2280.0,-4.6,-5.44,L,L,evaluated
