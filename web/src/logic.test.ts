@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { isLate, pct, rupiah } from './format'
-import { at, planned, sharedScale } from './scale'
+import { parseFavorites, parseMoney } from './saved'
+import { at, planned, position, sharedScale } from './scale'
 
 const levels = { cutloss: 90, entry_low: 98, entry_high: 100, tp_low: 115, tp_high: 120 }
 
@@ -16,6 +17,7 @@ describe('pct', () => {
 it('shortens rupiah', () => {
   expect(rupiah(2_165_994_000)).toBe('Rp2,2 M')
   expect(rupiah(1.5e12)).toBe('Rp1,5 T')
+  expect(rupiah(248_600)).toBe('Rp249.000')
 })
 
 it('calls data late only after the next session has passed', () => {
@@ -36,4 +38,24 @@ describe('price ruler', () => {
     expect(p.loss).toBeCloseTo(-0.104)
     expect(p.gain).toBeCloseTo(0.146)
   })
+})
+
+describe('position size', () => {
+  it('keeps the loss at the stop within the limit', () => {
+    const p = position(levels, 10_000_000, 1)
+    expect(p.lots).toBe(96) // 100.000 / 10,4 per share = 9.615 shares
+    expect(p.loss).toBeLessThanOrEqual(100_000)
+  })
+  it('never spends more than the capital', () => {
+    const p = position(levels, 1_000_000, 100)
+    expect(p.spend * 1.004).toBeLessThanOrEqual(1_000_000)
+    expect(position(levels, 5_000, 1).lots).toBe(0)
+  })
+})
+
+it('ignores damaged saved values', () => {
+  expect(parseFavorites('BBCA,<b>,,ACES')).toEqual(['BBCA', 'ACES'])
+  expect(parseFavorites(null)).toEqual([])
+  expect(parseMoney('abc|900')).toEqual({ capital: 0, risk: 1 })
+  expect(parseMoney('5000000|2.5')).toEqual({ capital: 5_000_000, risk: 2.5 })
 })

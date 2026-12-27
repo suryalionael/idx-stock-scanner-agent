@@ -1,5 +1,8 @@
 import type { Levels } from './types'
 
+export const COST = 0.004
+const LOT = 100
+
 export interface Scale {
   min: number
   max: number
@@ -24,4 +27,13 @@ export function planned(levels: Levels, cost: number) {
     loss: levels.cutloss / levels.entry_high - 1 - cost,
     gain: levels.tp_low / levels.entry_high - 1 - cost,
   }
+}
+
+/** Lots that keep the loss at the stop within `risk` percent of capital, without spending more than the capital. */
+export function position(levels: Levels, capital: number, risk: number, cost = COST) {
+  const buy = levels.entry_high
+  const lossPerShare = buy - levels.cutloss + buy * cost
+  const shares = Math.min((capital * risk) / 100 / lossPerShare, capital / (buy * (1 + cost)))
+  const lots = Math.max(0, Math.floor(shares / LOT))
+  return { lots, spend: lots * LOT * buy, loss: lots * LOT * lossPerShare }
 }

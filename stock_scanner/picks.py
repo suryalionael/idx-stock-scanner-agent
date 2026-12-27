@@ -69,4 +69,4 @@ def follow(picks: pd.DataFrame, prices: dict[str, pd.DataFrame], session: pd.Tim
 
 def summary(followed: list[dict]) -> dict:
     done = [r["ret"] for r in followed if r["state"] in CLOSED]
-    return {"closed": len(done), "wins": sum(r > 0 for r in done), "avg_return": sum(done) / len(done) if done else None}
+    return {"closed": len(done), "missed": sum(r["state"] == "missed" for r in followed), "wins": sum(r > 0 for r in done), "avg_return": sum(done) / len(done) if done else None}

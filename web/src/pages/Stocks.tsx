@@ -2,7 +2,9 @@ import { lazy, Suspense, useDeferredValue, useState, type FormEvent } from 'reac
 import { useData } from '../data'
 import { date, num, price, RULE } from '../format'
 import { go, Link } from '../router'
+import { useFavorites } from '../saved'
 import { sharedScale } from '../scale'
+import { PositionSize, StockLines } from '../tools'
 import type { Stock as Data, StockLine } from '../types'
 import { Change, Load, Ruler } from '../ui'
 
@@ -20,6 +22,7 @@ export function Search() {
   const [q, setQ] = useState('')
   const deferred = useDeferredValue(q)
   const stocks = useData<StockLine[]>('stocks.json')
+  const favorites = useFavorites().list
   const found = stocks.data ? matches(stocks.data, deferred) : []
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -45,22 +48,17 @@ export function Search() {
         />
       </form>
       <Load from={stocks}>
-        {() => (
+        {(all) => (
           <>
+            {!deferred.trim() && favorites.length > 0 && (
+              <>
+                <h2>Favorit</h2>
+                <StockLines stocks={all.filter((s) => favorites.includes(s.ticker))} showTags />
+              </>
+            )}
             {!deferred.trim() && <h2>Bersinyal pada sesi terakhir</h2>}
             {found.length ? (
-              <ul className="lines">
-                {found.map((s) => (
-                  <li key={s.ticker}>
-                    <Link href={`/saham/${s.ticker}`}>
-                      <b>{s.ticker}</b>
-                      <span className="name">{s.name}</span>
-                      <span className="r">{price(s.close)}</span>
-                      <Change v={s.change} />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <StockLines stocks={found} />
             ) : (
               <p className="message">
                 {deferred.trim() ? `Tidak ada saham dengan kode atau nama “${deferred.trim()}”.` : 'Tidak ada saham yang bersinyal pada sesi terakhir.'}
@@ -97,6 +95,8 @@ export function Stock({ ticker }: { ticker: string }) {
 }
 
 function StockView({ d }: { d: Data }) {
+  const favorites = useFavorites()
+  const saved = favorites.list.includes(d.ticker)
   const facts = FACTS.filter(([k]) => d.fundamentals[k] != null)
   return (
     <>
@@ -106,6 +106,9 @@ function StockView({ d }: { d: Data }) {
         <p className="big">
           {price(d.close)} <Change v={d.change} />
         </p>
+        <button className="favorite" aria-pressed={saved} onClick={() => favorites.toggle(d.ticker)}>
+          {saved ? '★ Tersimpan di favorit' : '☆ Simpan ke favorit'}
+        </button>
       </header>
 
       <Suspense fallback={<div className="plot tall" />}>
@@ -119,6 +122,8 @@ function StockView({ d }: { d: Data }) {
         {d.reasons.length > 0 && <p>{d.reasons.join('. ')}.</p>}
         {d.risks && <p className="risk-note">Risiko: {d.risks}.</p>}
       </section>
+
+      {d.levels && <PositionSize levels={d.levels} />}
 
       <section>
         <h2>Fundamental</h2>

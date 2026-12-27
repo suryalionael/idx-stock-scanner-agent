@@ -10,14 +10,16 @@ const CurveChart = lazy(() => import('../charts').then((m) => ({ default: m.Curv
 const LIVE: Rule[] = ['PRE_MARKUP', 'BREAKOUT', 'SCALPING_HIGH']
 
 export function Track() {
+  const track = useData<Data>('track.json')
   return (
     <>
       <header className="page-head">
         <h1>Rekam jejak</h1>
         <p>Setiap sinyal yang pernah terbit dihitung di sini, termasuk yang rugi.</p>
       </header>
-      <Load from={useData<Data>('track.json')}>{(d) => <Live d={d} />}</Load>
+      <Load from={track}>{(d) => <Live d={d} />}</Load>
       <Load from={useData<Today>('today.json')}>{(d) => <Test b={d.backtest} />}</Load>
+      {track.data?.ideas && <Ideas d={track.data.ideas} />}
     </>
   )
 }
@@ -93,6 +95,57 @@ function Live({ d }: { d: Data }) {
       ) : (
         <p>Aturan ini tidak memberi sinyal dalam 60 hari terakhir.</p>
       )}
+    </section>
+  )
+}
+
+const IDEAS: Record<string, string> = {
+  MOMENTUM_12: 'Terkuat dalam 12 bulan',
+  MOMENTUM_6: 'Terkuat dalam 6 bulan',
+  MOMENTUM_12_UPTREND: 'Terkuat 12 bulan, hanya saat IHSG naik',
+  PRE_MARKUP_UPTREND: 'Pre-markup, hanya saat IHSG naik',
+  DIP_IN_LEADER: 'Saham kuat yang sedang turun',
+  CALM_UPTREND: 'Pergerakan tenang dalam tren naik',
+}
+
+function Ideas({ d }: { d: NonNullable<Data['ideas']> }) {
+  const rows = Object.entries(d.ideas)
+  const passed = rows.filter(([, r]) => r.status === 'proven').length
+  return (
+    <section>
+      <h2>Aturan baru yang sudah dicoba</h2>
+      <p>
+        {passed ? `${passed} dari ${rows.length} aturan lolos uji.` : `Tidak satu pun dari ${rows.length} aturan ini lolos uji, jadi tidak ada yang masuk daftar harian.`}{' '}
+        Syaratnya lebih ketat karena mencoba banyak aturan membuat salah satunya mudah terlihat bagus karena kebetulan.
+      </p>
+      <div className="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Aturan</th>
+              <th className="r">Simpan</th>
+              <th className="r">Sebelum</th>
+              <th className="r">Sesudah</th>
+              <th className="r">Untung</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([name, r]) => (
+              <tr key={name}>
+                <td className="wrap">{IDEAS[name] ?? name}</td>
+                <td className="r">{r.hold_days ? `${r.hold_days} hari` : '–'}</td>
+                <td className="r"><Change v={r.train.excess} digits={2} /></td>
+                <td className="r"><Change v={r.test.excess} digits={2} /></td>
+                <td className="r">{pct(r.test.win_rate, 0, false)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="fine">
+        Sebelum dan sesudah {date(d.split, 'month')}, selisih dengan rata-rata saham likuid setelah biaya. “Untung” adalah bagian
+        transaksi yang menghasilkan laba pada masa sesudahnya. Rata-rata yang besar di sini berasal dari segelintir saham.
+      </p>
     </section>
   )
 }

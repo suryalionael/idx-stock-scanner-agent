@@ -285,7 +285,7 @@ def export(base: Path, out: Path, raw_dir: Path | None = None) -> None:
                  "ended": r["ended"] and f"{r['ended']:%Y-%m-%d}"}
                 for r in picks_log.follow(log, prices, session) if r["date"] < session]
     running = [r for r in followed if r["state"] == "open"]
-    ended = sorted((r for r in followed if r["state"] != "open"), key=lambda r: r["ended"], reverse=True)
+    ended = sorted((r for r in followed if r["state"] in picks_log.CLOSED), key=lambda r: r["ended"], reverse=True)
 
     index_close = ihsg["close"].to_numpy(float)
     advancing = sum(s["change"] > 0 for s in stocks)
