@@ -210,7 +210,7 @@ class GoogleNewsRssProvider(BaseNewsProvider):
                 continue
 
         if malformed:
-            logger.debug("%s: Google RSS — %d malformed items skipped", ticker, malformed)
+            logger.debug("{}: Google RSS — {} malformed items skipped", ticker, malformed)
 
         return results
 
@@ -284,7 +284,7 @@ class YFinanceNewsProvider(BaseNewsProvider):
                 continue
 
         if malformed:
-            logger.debug("%s: yfinance news — %d malformed items skipped", ticker, malformed)
+            logger.debug("{}: yfinance news — {} malformed items skipped", ticker, malformed)
 
         return results
 
@@ -354,19 +354,19 @@ class NewsAggregator:
             try:
                 articles = provider.fetch(ticker, days)
                 logger.debug(
-                    "%s: news fetched via %s → %d articles",
+                    "{}: news fetched via {} → {} articles",
                     ticker, provider.name, len(articles),
                 )
                 return articles, provider.name, None
             except NewsProviderError as exc:
                 msg = f"{provider.name}: {exc}"
-                logger.debug("%s: news provider failed — %s", ticker, msg)
+                logger.debug("{}: news provider failed — {}", ticker, msg)
                 errors.append(msg)
                 continue
 
         # All providers failed
         combined_error = " | ".join(errors)
-        logger.warning("%s: all news providers failed — %s", ticker, combined_error)
+        logger.warning("{}: all news providers failed — {}", ticker, combined_error)
         return [], "all_failed", combined_error
 
 
@@ -559,7 +559,7 @@ def enrich_with_news(
             if row["news_data_status"] == "failed":
                 failed_tickers.append(ticker)
         except Exception as exc:
-            logger.error("%s: unexpected error in _fetch_and_compute — %s", ticker, exc)
+            logger.error("{}: unexpected error in _fetch_and_compute — {}", ticker, exc)
             results.append({
                 "ticker":               ticker,
                 "news_count_3d":        0,
@@ -594,13 +594,13 @@ def enrich_with_news(
     fail_count  = len(failed_tickers)
 
     logger.info(
-        "News enrichment done in %.1fs — ok=%d none=%d failed=%d / %d tickers",
+        "News enrichment done in {:.1f}s — ok={} none={} failed={} / {} tickers",
         elapsed, ok_count, none_count, fail_count, total,
     )
     if failed_tickers:
         sample = failed_tickers[:5]
         logger.warning(
-            "Failed news tickers (%d total), sample: %s%s",
+            "Failed news tickers ({} total), sample: {}{}",
             fail_count,
             ", ".join(sample),
             f" ... (+{fail_count - len(sample)} more)" if fail_count > 5 else "",
@@ -613,7 +613,7 @@ def enrich_with_news(
         # Aggregate stats (one row per ticker)
         path = news_dir_p / f"{scan_date}.parquet"
         news_df.to_parquet(path, index=False)
-        logger.info("News sentiment saved → %s", path)
+        logger.info("News sentiment saved → {}", path)
 
         # Individual labeled articles (one row per article)
         if all_articles:
@@ -628,7 +628,7 @@ def enrich_with_news(
             art_path = articles_dir / f"{scan_date}.parquet"
             articles_df.to_parquet(art_path, index=False)
             logger.info(
-                "News articles saved → %s (%d rows)", art_path, len(articles_df)
+                "News articles saved → {} ({} rows)", art_path, len(articles_df)
             )
 
     return df

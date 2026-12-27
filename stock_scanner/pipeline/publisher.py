@@ -254,7 +254,7 @@ def build_published_payload(
     }
 
     logger.debug(
-        "Payload built: %d breakout, %d pre_markup, %d scalping, %d watch, %d all_tickers",
+        "Payload built: {} breakout, {} pre_markup, {} scalping, {} watch, {} all_tickers",
         len(breakout_list), len(pre_markup_list), len(scalp_list), len(watch_list), len(all_ticker_list),
     )
     return payload
@@ -295,7 +295,7 @@ def export_latest_dashboard_data(
 
     size_kb = out_path.stat().st_size / 1024
     logger.info(
-        "Published payload written: %s (%.1f KB, breakout=%d, pre_markup=%d, scalping=%d, all=%d)",
+        "Published payload written: {} ({:.1f} KB, breakout={}, pre_markup={}, scalping={}, all={})",
         out_path.name,
         size_kb,
         len(payload["breakout"]),
@@ -329,7 +329,7 @@ def export_ihsg_bundle(out_path=None, sessions: int = 250):
         logger.warning("export_ihsg_bundle: fetch failed — {}", exc)
         return None
     if df is None or df.empty:
-        logger.warning("export_ihsg_bundle: no data returned for %s", _IHSG_TICKER)
+        logger.warning("export_ihsg_bundle: no data returned for {}", _IHSG_TICKER)
         return None
     keep = [c for c in _IHSG_BUNDLE_COLS if c in df.columns]
     df = df[keep].copy()
