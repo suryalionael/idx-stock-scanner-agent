@@ -53,7 +53,7 @@ def replay_file(path: Path, config: dict, sessions: set) -> tuple[pd.DataFrame, 
     df = add_forward_returns(df)
     df["ticker"] = ticker
     plans = []
-    for i in df.index[df["signal"].isin(SWING_RULES)]:
+    for i in df.index[df["signal"].isin(SWING_RULES) & df["liquid"]]:
         result = plan_outcome(df, i)
         if result:
             plans.append({"date": df["date"].iat[i], "rule": df["signal"].iat[i], "outcome": result[0], "ret": result[1]})

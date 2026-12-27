@@ -16,10 +16,12 @@ Level logic per signal type:
     WATCH      : entry on pullback below current price (narrower range)
     AVOID/NONE : trade_setup_status = "inactive", all price fields = 0
 
-Risk-reward minimum target: 1.8:1 (tp_low = entry + 1.8×risk)
+Risk-reward: entry_high is the most you may pay. It is lowered until the target is
+still worth min_rr times the loss at the stop, so the ratio holds anywhere in the zone.
 
 trade_setup_status:
     "active"   — BREAKOUT, PRE_MARKUP, WATCH
+    "low_rr"   — no price in the entry zone reaches min_rr
     "inactive" — AVOID, NONE, missing close
 """
 from __future__ import annotations
@@ -56,6 +58,8 @@ def round_to_tick(price: float, tick: int, down: bool = False) -> int:
 # Internal constants
 # ---------------------------------------------------------------------------
 
+MIN_RR = 1.5
+
 _ACTIVE_SIGNALS  = {"BREAKOUT", "PRE_MARKUP", "WATCH"}
 
 _INACTIVE_RESULT = {
@@ -72,7 +76,7 @@ _INACTIVE_RESULT = {
 # Public API
 # ---------------------------------------------------------------------------
 
-def compute_trading_levels(row: pd.Series) -> dict:
+def compute_trading_levels(row: pd.Series, min_rr: float = MIN_RR) -> dict:
     """Compute entry/TP/cutloss from a signal row.
 
     Returns:
@@ -82,7 +86,7 @@ def compute_trading_levels(row: pd.Series) -> dict:
             "tp_low":              int,
             "tp_high":             int,
             "cutloss":             int,
-            "trade_setup_status":  "active" | "inactive",
+            "trade_setup_status":  "active" | "low_rr" | "inactive",
         }
 
     trade_setup_status:
@@ -125,8 +129,8 @@ def compute_trading_levels(row: pd.Series) -> dict:
         entry_high = close
 
     else:  # WATCH — wait for pullback, tighter range
-        entry_low  = max(support, close * 0.95)
         entry_high = close * 0.99
+        entry_low  = min(max(support, close * 0.95), entry_high)
 
     # ── Cutloss ───────────────────────────────────────────────────────────
     # Below support by ~0.5 ATR, hard floor at -8% from close
@@ -141,25 +145,34 @@ def compute_trading_levels(row: pd.Series) -> dict:
     tp_high_raw = entry_high + risk * 3.0
 
     # ── Round everything to tick ──────────────────────────────────────────
+    low, high = round_to_tick(entry_low, tick), round_to_tick(entry_high, tick)
+    target, stop = round_to_tick(tp_low_raw, tick), round_to_tick(cutloss_raw, tick, down=True)
+
+    # ── Highest price that still earns min_rr ─────────────────────────────
+    # (target - x) / (x - stop) >= min_rr  →  x <= (target + min_rr * stop) / (1 + min_rr)
+    status = "active"
+    if min_rr > 0:
+        cap = round_to_tick((target + min_rr * stop) / (1 + min_rr), tick, down=True)
+        if cap >= low > stop:
+            high = min(high, cap)
+        else:
+            status = "low_rr"
+
     return {
-        "entry_low":          round_to_tick(entry_low,  tick),
-        "entry_high":         round_to_tick(entry_high, tick),
-        "tp_low":             round_to_tick(tp_low_raw,  tick),
+        "entry_low":          low,
+        "entry_high":         high,
+        "tp_low":             target,
         "tp_high":            round_to_tick(tp_high_raw, tick),
-        "cutloss":            round_to_tick(cutloss_raw, tick, down=True),
-        "trade_setup_status": "active",
+        "cutloss":            stop,
+        "trade_setup_status": status,
     }
 
 
-def enrich_df_with_levels(df: pd.DataFrame, min_rr: float = 1.5) -> pd.DataFrame:
+def enrich_df_with_levels(df: pd.DataFrame, min_rr: float = MIN_RR) -> pd.DataFrame:
     """Apply compute_trading_levels to every row in a signals DataFrame.
 
     Adds columns:
         entry_low, entry_high, tp_low, tp_high, cutloss, trade_setup_status
-
-    After tick rounding, validates Risk:Reward ratio.
-    If realized R:R (using entry_low vs tp_low vs cutloss) < min_rr,
-    trade_setup_status is set to "low_rr" instead of "active".
 
     Existing level columns are overwritten.  All other columns are preserved.
     Safe to call on an empty DataFrame (returns it unchanged).
@@ -167,7 +180,7 @@ def enrich_df_with_levels(df: pd.DataFrame, min_rr: float = 1.5) -> pd.DataFrame
     Args:
         df     : Signals DataFrame (must have 'close', 'signal', optionally atr14/ma20/ma50).
         min_rr : Minimum Risk:Reward ratio after tick rounding (default 1.5).
-                 Set to 0.0 to disable R:R validation.
+                 Set to 0.0 to disable the check.
 
     Returns:
         DataFrame with 6 new columns appended.
@@ -177,25 +190,7 @@ def enrich_df_with_levels(df: pd.DataFrame, min_rr: float = 1.5) -> pd.DataFrame
             df[col] = None
         return df
 
-    level_rows = df.apply(compute_trading_levels, axis=1, result_type="expand")
-
-    # ── R:R validation after tick rounding ───────────────────────────────
-    if min_rr > 0:
-        def _check_rr(row: pd.Series) -> str:
-            if row.get("trade_setup_status") != "active":
-                return row.get("trade_setup_status", "inactive")
-            try:
-                el  = int(row["entry_low"])
-                tl  = int(row["tp_low"])
-                cl  = int(row["cutloss"])
-                if el <= cl or cl <= 0 or tl <= el:
-                    return "active"    # can't validate, keep as-is
-                rr = (tl - el) / (el - cl)
-                return "active" if rr >= min_rr else "low_rr"
-            except (TypeError, ValueError, ZeroDivisionError):
-                return row.get("trade_setup_status", "inactive")
-
-        level_rows["trade_setup_status"] = level_rows.apply(_check_rr, axis=1)
+    level_rows = df.apply(compute_trading_levels, axis=1, result_type="expand", min_rr=min_rr)
 
     # Drop existing level cols to avoid duplicates, then concat
     drop_cols = [c for c in level_rows.columns if c in df.columns]

@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from stock_scanner.alerts.level_calculator import compute_trading_levels
 from stock_scanner.backtest import engine
 from stock_scanner.backtest.run import run
 from stock_scanner.pipeline.signal_engine import load_config
@@ -53,12 +54,32 @@ def test_untrustworthy_or_impossible_trades_are_skipped():
 
 
 def test_plan_assumes_the_stop_comes_first(monkeypatch):
-    monkeypatch.setattr(engine, "compute_trading_levels", lambda row: {"cutloss": 95, "tp_low": 110})
+    levels = {"cutloss": 95, "tp_low": 110, "entry_high": 100, "trade_setup_status": "active"}
+    monkeypatch.setattr(engine, "compute_trading_levels", lambda row: levels)
     df = engine.add_forward_returns(prices([100] * 5), holds=(3,))
     df.loc[2, ["high", "low"]] = [112, 94]
     assert engine.plan_outcome(df, 0, days=3) == ("stop", pytest.approx(-0.05))
     df.loc[2, "low"] = 99
     assert engine.plan_outcome(df, 0, days=3) == ("target", pytest.approx(0.10))
+
+
+def test_plan_is_a_limit_order_for_one_session():
+    df = engine.add_forward_returns(prices([100, 104, 104, 112, 104], opens=[100, 104, 104, 104, 104]), holds=(1,))
+    assert engine.follow_plan(df, 0, 100, 95, 110, 3)["state"] == "missed"      # never came down to 100
+    r = engine.follow_plan(df, 0, 103.5, 95, 110, 3)                            # dipped to 102.96
+    assert (r["state"], r["entry"], r["row"]) == ("target", 103.5, 3)
+    assert engine.follow_plan(df, 0, 103.5, 95, 200, 10)["state"] == "open"
+    assert engine.follow_plan(df, 4, 103.5, 95, 110, 3) == {"state": "waiting"}
+
+
+@pytest.mark.parametrize("close", [120, 376, 565, 1695, 4210, 9875])
+@pytest.mark.parametrize("signal", ["BREAKOUT", "PRE_MARKUP", "WATCH"])
+@pytest.mark.parametrize("support", [0.93, 0.97, 0.995])
+def test_every_price_in_the_buy_zone_meets_the_risk_reward_rule(close, signal, support):
+    lv = compute_trading_levels(pd.Series({"close": close, "signal": signal, "atr_pct": 3, "ma20": close * support}))
+    if lv["trade_setup_status"] == "active":
+        assert lv["cutloss"] < lv["entry_low"] <= lv["entry_high"]
+        assert (lv["tp_low"] - lv["entry_high"]) / (lv["entry_high"] - lv["cutloss"]) >= 1.5
 
 
 def stats(excess, t=3.0, trades=500):

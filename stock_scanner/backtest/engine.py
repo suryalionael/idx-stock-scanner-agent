@@ -75,27 +75,51 @@ def add_forward_returns(df: pd.DataFrame, holds: tuple[int, ...] = HOLDS) -> pd.
     return df
 
 
-def plan_outcome(df: pd.DataFrame, i: int, days: int = PLAN_DAYS) -> tuple[str, float] | None:
-    """Follow the published entry/target/stop from row `i`. Returns (outcome, gross return).
+def follow_plan(df: pd.DataFrame, i: int, buy: float, stop: float, target: float, days: int = PLAN_DAYS) -> dict:
+    """What happened to a plan published after the close of row `i`.
 
-    If a day touches both prices, the stop is assumed to come first.
+    Modelled as a limit order at `buy`, good for the next session only: filled at the
+    open when that is cheaper, otherwise at `buy` if the price came down to it.
+    When a day touches both prices the stop is assumed to come first, and a target
+    reached on the day the order filled mid-session does not count.
+
+    state: waiting (no session yet), missed (never filled), open, target, stop or time.
     """
-    entry = df["entry"].iat[i]
-    if not entry > 0 or i + days >= len(df):
-        return None
-    if np.isnan(df[f"ret_{days}"].iat[i]):
+    last = len(df) - 1
+    if i >= last:
+        return {"state": "waiting"}
+    first = df.iloc[i + 1]
+    at_open = first["open"] <= buy
+    if not df["entry"].iat[i] > 0 or not (at_open or first["low"] <= buy):
+        return {"state": "missed"}
+    entry = first["open"] if at_open else buy
+    if entry <= stop:
+        return {"state": "missed"}          # opened below the stop: the plan was already void
+
+    def done(state: str, k: int, price: float) -> dict:
+        return {"state": state, "entry": float(entry), "row": k, "ret": float(price / entry - 1)}
+
+    end = min(i + days, last)
+    for k in range(i + 1, end + 1):
+        o, h, lo = df["open"].iat[k], df["high"].iat[k], df["low"].iat[k]
+        later = k > i + 1
+        if 0 < lo <= stop:
+            return done("stop", k, min(o, stop) if later and o > 0 else stop)
+        if h >= target and (later or at_open):
+            return done("target", k, max(o, target) if later else target)
+    return done("time" if end == i + days else "open", end, df["close"].iat[end])
+
+
+def plan_outcome(df: pd.DataFrame, i: int, days: int = PLAN_DAYS) -> tuple[str, float] | None:
+    """Follow the published plan of row `i`. Returns (outcome, gross return), or None if
+    there was no plan or its prices cannot be trusted."""
+    if i + days >= len(df) or np.isnan(df[f"ret_{days}"].iat[i]):
         return None
     levels = compute_trading_levels(df.iloc[i])
-    stop, target = levels["cutloss"], levels["tp_low"]
-    if not 0 < stop < entry < target:
+    if levels["trade_setup_status"] != "active":
         return None
-    window = slice(i + 1, i + 1 + days)
-    for o, h, lo in zip(df["open"].iloc[window], df["high"].iloc[window], df["low"].iloc[window]):
-        if lo <= stop:
-            return "stop", min(o, stop) / entry - 1 if o > 0 else stop / entry - 1
-        if h >= target:
-            return "target", max(o, target) / entry - 1
-    return "time", df["close"].iat[i + days] / entry - 1
+    r = follow_plan(df, i, levels["entry_high"], levels["cutloss"], levels["tp_low"], days)
+    return r["state"], r.get("ret", float("nan"))
 
 
 # ---------------------------------------------------------------------------
@@ -180,11 +204,14 @@ def evaluate_rules(signals: pd.DataFrame, plans: pd.DataFrame, split: pd.Timesta
 
 
 def _plan_stats(p: pd.DataFrame) -> dict | None:
+    offered = len(p)
+    p = p[p["outcome"] != "missed"]
     if p.empty:
         return None
     share = p["outcome"].value_counts(normalize=True)
     return {
         "trades": int(len(p)),
+        "fill_rate": len(p) / offered,
         "target_rate": float(share.get("target", 0)),
         "stop_rate": float(share.get("stop", 0)),
         "avg_return": float((p["ret"] - COST).groupby(p["date"]).mean().mean()),

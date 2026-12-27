@@ -30,7 +30,7 @@ export interface RuleResult {
   hold_days: number | null
   train: Period
   test: Period
-  plan: { trades: number; target_rate: number; stop_rate: number; avg_return: number } | null
+  plan: { trades: number; fill_rate: number; target_rate: number; stop_rate: number; avg_return: number } | null
 }
 
 export interface Backtest {

@@ -100,7 +100,7 @@ function Rules({ d, rules }: { d: Data; rules: Rule[] }) {
             <b>{RULE[r]}</b> <Verdict status={b.status} /> Sejak {date(d.backtest.split, 'month')}, {price(b.test.trades)} sinyal
             serupa menghasilkan rata-rata {pct(b.test.avg_return)} dalam {b.hold_days} hari setelah biaya. Itu {pct(b.test.excess)}{' '}
             dibanding rata-rata saham likuid.
-            {b.plan && ` Target tercapai lebih dulu pada ${pct(b.plan.target_rate, 0, false)} sinyal, dan stop pada ${pct(b.plan.stop_rate, 0, false)}.`}
+            {b.plan && ` Dengan harga beli, target dan stop seperti di atas, hasilnya rata-rata ${pct(b.plan.avg_return)}: ${pct(b.plan.target_rate, 0, false)} mencapai target dan ${pct(b.plan.stop_rate, 0, false)} kena stop.`}
           </p>
         )
       })}
