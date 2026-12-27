@@ -43,6 +43,7 @@ from stock_scanner.pipeline.shareholder import (
     enrich_with_shareholders,
 )
 from stock_scanner.pipeline.signal_engine import compute_signal, save_signals
+from stock_scanner.pipeline.suspension import filter_active
 from stock_scanner.pipeline.validator import validate
 from stock_scanner.utils.trading_calendar import expected_market_date, now_wib
 
@@ -175,6 +176,13 @@ def main(
         raise DataNotReady(f"Only {coverage:.0%} of stocks have data for {scan_date}")
     logger.info(f"Coverage for {scan_date}: {coverage:.0%}")
 
+    # A stock that did not trade this session keeps its row but can never signal.
+    trading = filter_active(feature_df, market_date=session)["ticker"]
+    idle = set(feature_df.loc[pd.to_datetime(feature_df["date"]).dt.date != session, "ticker"])
+    idle |= set(feature_df["ticker"]) - set(trading)
+    feature_df.loc[feature_df["ticker"].isin(idle), "volume"] = 0  # → AVOID in the signal engine
+    logger.info(f"Not trading this session: {len(idle)} stocks")
+
     save_features(feature_df, features_dir, scan_date)
 
     # --- Step 5: Enrichment (news, foreign, shareholder) ---
@@ -237,6 +245,7 @@ def main(
 
     # --- Step 8b: Scalping scores ---
     signals_df = enrich_df_with_scalping(signals_df)
+    signals_df.loc[signals_df["ticker"].isin(idle), "scalping_label"] = "NOT_SCALPING"
     scalp_high = (
         (signals_df.get("scalping_label") == "SCALPING_HIGH").sum()
         if "scalping_label" in signals_df.columns
@@ -278,23 +287,11 @@ def main(
         is_live_scan=scan_date == execution_date_str,
     )
 
-    # --- Step 10b: Recent-OHLC bundle for dashboard charts (non-fatal) ---
-    # data/raw/ is gitignored (not deployed), so commit a compact recent-OHLC
-    # bundle the deployed dashboard can read for charts without live yfinance.
-    try:
-        from stock_scanner.pipeline.publisher import export_recent_ohlc
-        from stock_scanner.pipeline.suspension import filter_active
-
-        _pub_tickers = filter_active(signals_df)["ticker"].astype(str).tolist()
-        export_recent_ohlc(_pub_tickers, raw_dir, sessions=250)
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("OHLC bundle export skipped: {}", exc)
-
-    # --- Step 10c: IHSG (composite index) bundle for the benchmark panel ---
+    # --- Step 10b: IHSG (composite index) bundle for the benchmark panel ---
     try:
         from stock_scanner.pipeline.publisher import export_ihsg_bundle
 
-        export_ihsg_bundle(sessions=250)
+        export_ihsg_bundle(sessions=750)
     except Exception as exc:  # noqa: BLE001
         logger.warning("IHSG bundle export skipped: {}", exc)
 

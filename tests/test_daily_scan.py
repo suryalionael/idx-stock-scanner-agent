@@ -8,7 +8,6 @@ import pytest
 import yaml
 
 from stock_scanner.pipeline import publisher, run_daily_scan
-from stock_scanner.pipeline import suspension as susp
 
 EVENING = datetime(2026, 12, 23, 18, 0)
 
@@ -32,10 +31,8 @@ def cfg(tmp_path, monkeypatch):
     path = tmp_path / "scanner_config.yaml"
     path.write_text(yaml.safe_dump({"base_dir": str(tmp_path), "universe_path": "u.csv", "enrichment": off}))
     monkeypatch.setattr(publisher, "export_ihsg_bundle", lambda **k: None)
-    monkeypatch.setattr(publisher, "export_recent_ohlc", lambda *a, **k: None)
     monkeypatch.setattr(run_daily_scan, "_prewarm_financials", lambda df: None)
     monkeypatch.setattr("stock_scanner.pipeline.performance.run_performance", lambda: None)
-    monkeypatch.setattr(susp, "filter_active", lambda df, **k: df)
     return path
 
 
@@ -59,3 +56,15 @@ def test_late_price_source_fails_instead_of_publishing_old_prices(cfg):
     with pytest.raises(run_daily_scan.DataNotReady):
         run_daily_scan.main(cfg, now=EVENING, fetcher=FakeMarket(last="2026-12-22"))
     assert not (cfg.parent / "data/published/latest_scan.json").exists()
+
+
+def test_stock_that_stopped_trading_never_signals(cfg):
+    class OneHalted(FakeMarket):
+        def fetch_single(self, ticker, start, end):
+            df = super().fetch_single(ticker, start, end)
+            return df[df.date <= "2026-12-22"] if ticker == "BBBB.JK" else df
+
+    run_daily_scan.main(cfg, now=EVENING, fetcher=OneHalted())
+    halted = next(t for t in published(cfg)["all_tickers"] if t["ticker"] == "BBBB.JK")
+    assert halted["signal"] == "AVOID"
+    assert halted["scalping_label"] == "NOT_SCALPING"

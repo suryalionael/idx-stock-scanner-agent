@@ -80,8 +80,7 @@ jakarta-flood-risk/
 succesful_signal/
 Signal List (IDX_SCANNER).xlsx
 
-# Price bundles are published to the `site-data` branch, never committed to main
-data/published/ohlc_recent.parquet
+# Price data goes to the `site-data` branch, never to main
 data/published/ihsg_recent.parquet
 site-data/
 web/node_modules/

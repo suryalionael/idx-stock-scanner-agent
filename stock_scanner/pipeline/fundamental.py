@@ -134,6 +134,8 @@ class YFinanceFundamentalProvider(BaseFundamentalProvider):
                 except (TypeError, ValueError):
                     pass
 
+        result["company_name"] = info.get("longName") or info.get("shortName")
+
         # ── Normalize percentages ──────────────────────────────────────────
 
         # roe: stored as decimal fraction (0.229 = 22.9%)
@@ -229,10 +231,12 @@ FUNDAMENTAL_COLS = [
     "revenue_growth_pct", "profit_growth_pct",
     "ebitda",               # new: EBITDA in IDR (positive = profitable operating level)
     "public_float_pct",     # new: float shares / total shares × 100
+    "company_name",
     "fundamental_status",
 ]
 
 _EMPTY_ROW = {col: float("nan") for col in FUNDAMENTAL_COLS if col != "fundamental_status"}
+_EMPTY_ROW["company_name"] = None
 _EMPTY_ROW["fundamental_status"] = "missing"
 
 
