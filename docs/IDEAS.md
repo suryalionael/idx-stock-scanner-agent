@@ -43,3 +43,20 @@ few stocks that multiplied in price; most of those trades lost money (win rates 
 
 `CALM_UPTREND` is the most interesting: it gained a similar amount in both periods and won about
 half its trades. It still needs more new data before it can be told apart from luck.
+
+## Next: foreign flow
+
+Fixed before any flow data was downloaded.
+
+| Idea | Rule |
+|---|---|
+| `FOREIGN_BUYING` | Every 20 sessions, take the 200 most traded stocks. Buy the 20% with the highest net foreign buying over the last 20 sessions as a share of turnover. Hold for 20 sessions. |
+
+**Bar.** Beats the average of the same 200 stocks after 0.4% costs with t ≥ 2.0, over at least 12
+periods. Nothing is tuned, so all periods are used at once.
+
+**Data.** Index Alpha's `foreign-flow` endpoint gives one total per stock per date range and goes back to
+January 2025. The IDX website has this data too but refuses automated requests, so it is not used.
+Run it from the *Foreign flow test* workflow. Raw downloads are not published.
+
+**If it passes,** daily flow data is worth paying for. **If not,** it is left out.
