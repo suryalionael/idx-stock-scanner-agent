@@ -13,6 +13,7 @@ Pipeline:
 
 import argparse
 import json
+import os
 from datetime import datetime
 from pathlib import Path
 
@@ -31,6 +32,7 @@ from stock_scanner.pipeline.fetch_yfinance import (
 from stock_scanner.pipeline.foreign_flow import PlaceholderForeignFetcher, enrich_with_foreign
 from stock_scanner.pipeline.fundamental import enrich_with_fundamentals
 from stock_scanner.pipeline.news_sentiment import enrich_with_news
+from stock_scanner.pipeline.performance import run_performance
 from stock_scanner.pipeline.publisher import export_latest_dashboard_data
 from stock_scanner.pipeline.quality_filters import (
     EXCLUDED_STATUSES,
@@ -295,15 +297,9 @@ def main(
     except Exception as exc:  # noqa: BLE001
         logger.warning("IHSG bundle export skipped: {}", exc)
 
-    # --- Step 11: Signal List performance tracking (non-fatal) ---
-    # Archives today's Swing/Scalping signals and evaluates any pending prior
-    # signals against this freshly-scanned session's OHLC. Writes CSV + Excel.
-    try:
-        from stock_scanner.pipeline.performance import run_performance
-
-        run_performance()
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Performance tracking skipped: {}", exc)
+    # --- Step 11: Archive today's signals and evaluate earlier ones ---
+    # Fatal on failure: this history is the track record.
+    run_performance()
 
     logger.info(f"=== Scan selesai: {scan_date} ===")
     return True
@@ -456,4 +452,7 @@ if __name__ == "__main__":
     parser.add_argument("--config", type=Path, default=_DEFAULT_CONFIG)
     parser.add_argument("--force", action="store_true", help="Rescan even if already published.")
     args = parser.parse_args()
-    main(args.config, force=args.force)
+    published = main(args.config, force=args.force)
+    if os.getenv("GITHUB_OUTPUT"):  # lets the workflow skip the remaining steps
+        with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+            f.write(f"published={str(published).lower()}\n")

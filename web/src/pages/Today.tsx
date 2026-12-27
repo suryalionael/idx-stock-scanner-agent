@@ -18,8 +18,13 @@ function View({ d }: { d: Data }) {
       <header className="page-head">
         <h1>{picks.length ? `${picks.length} saham untuk ${date(d.next_session)}` : `Tidak ada saham untuk ${date(d.next_session)}`}</h1>
         <p>
-          Dari penutupan {date(d.session)}. IHSG {price(d.ihsg.close)} <Change v={d.ihsg.change} digits={2} />, {d.breadth.up} saham
-          naik dan {d.breadth.down} turun.
+          Dari penutupan {date(d.session)}.{' '}
+          {d.ihsg && (
+            <>
+              IHSG {price(d.ihsg.close)} <Change v={d.ihsg.change} digits={2} />,{' '}
+            </>
+          )}
+          {d.breadth.up} saham naik dan {d.breadth.down} turun.
         </p>
       </header>
 

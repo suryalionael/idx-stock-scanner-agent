@@ -280,13 +280,12 @@ def export(base: Path, out: Path, raw_dir: Path | None = None) -> None:
         "session": scan["scan_date"],
         "next_session": next_session(session),
         "generated_at": scan["generated_at"],
-        "ihsg": {"close": index_close[-1], "change": index_close[-1] / index_close[-2] - 1,
-                 "spark": index_close[-60:].tolist()},
+        # The index can arrive later than the stocks; never show yesterday's as today's.
+        "ihsg": None if ihsg["date"].iloc[-1] != session else {"close": index_close[-1], "change": index_close[-1] / index_close[-2] - 1},
         "breadth": {"up": advancing, "down": declining, "flat": len(stocks) - advancing - declining},
         "backtest": backtest,
         "picks": [{**head(s), "rule": s["signal"], "score": s["quality_adjusted_score"], "levels": level(s),
-                   "reasons": reasons(s), "risks": s.get("risk_flags") or "",
-                   "spark": prices[s["ticker"]]["close"].tail(60).tolist()}
+                   "reasons": reasons(s), "risks": s.get("risk_flags") or ""}
                   for s in short_list(stocks, rules)],
     })
     _write(out / "stocks.json", [{**head(s), "tags": tags(s)} for s in stocks])

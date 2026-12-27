@@ -1,0 +1,130 @@
+name: Daily scan
+
+# One job: scan, archive and evaluate signals, publish the site data, send WhatsApp.
+# The scan targets the last session that has closed, so a late start is harmless and
+# the second run only does work if the first one failed.
+on:
+  schedule:
+    - cron: "37 10 * * 1-5"   # 17:37 WIB, Mon-Fri, after the close
+    - cron: "17 22 * * 1-5"   # 05:17 WIB, Tue-Sat, retry
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Scan again even if the session is already published
+        type: boolean
+        default: false
+      backtest:
+        description: Run the backtest too
+        type: boolean
+        default: false
+
+concurrency:
+  group: daily-scan
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      TZ: Asia/Jakarta
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - run: pip install -e .
+
+      - name: Write the private stock list
+        env:
+          IDX_UNIVERSE_CSV: ${{ secrets.IDX_UNIVERSE_CSV }}
+        run: |
+          printf '%s\n' "$IDX_UNIVERSE_CSV" > stock_scanner/configs/idx_universe.csv
+          rows=$(grep -c . stock_scanner/configs/idx_universe.csv || true)
+          if [ "$rows" -lt 2 ]; then
+            echo "::error::The IDX_UNIVERSE_CSV secret is empty or missing."
+            exit 1
+          fi
+
+      # What is already published decides whether there is work to do.
+      - name: Read the published state
+        run: |
+          if git fetch --depth 1 origin site-data; then
+            git show FETCH_HEAD:scan.json > data/published/latest_scan.json || rm -f data/published/latest_scan.json
+          fi
+
+      - name: Restore price history
+        uses: actions/cache/restore@v4
+        with:
+          path: data/raw
+          key: prices-v2-${{ github.run_id }}
+          restore-keys: prices-v2-
+
+      - name: Scan
+        id: scan
+        run: python -m stock_scanner.pipeline.run_daily_scan ${{ inputs.force && '--force' || '' }}
+
+      - name: Save price history
+        if: always() && steps.scan.outputs.published != 'false'
+        uses: actions/cache/save@v4
+        with:
+          path: data/raw
+          key: prices-v2-${{ github.run_id }}
+
+      - name: Weekly backtest
+        if: steps.scan.outputs.published == 'true'
+        run: |
+          if [ "$(date +%u)" -ge 5 ] || [ "${{ inputs.backtest }}" = "true" ]; then
+            python -m stock_scanner.backtest.run
+          fi
+
+      - name: Build the site data
+        if: steps.scan.outputs.published == 'true'
+        run: |
+          python -m stock_scanner.site_data --out site-data
+          cp data/published/latest_scan.json site-data/scan.json
+
+      - name: Commit the signal history
+        if: steps.scan.outputs.published == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/performance/signals_archive.csv data/performance/signal_results.csv \
+                  data/published/backtest.json data/published/financials
+          if ! git diff --cached --quiet; then
+            git commit -m "data: signals $(date +%F) [skip ci]"
+            git pull --rebase origin "$GITHUB_REF_NAME"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi
+
+      # site-data always holds exactly one commit, so the repository stops growing.
+      - name: Publish the site data
+        if: steps.scan.outputs.published == 'true'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd site-data
+          git init -q -b site-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "data: site $(date +%F)"
+          git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" site-data
+
+      - name: Send WhatsApp
+        if: steps.scan.outputs.published == 'true'
+        continue-on-error: true
+        env:
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_PHONE_NUMBER_ID: ${{ secrets.WHATSAPP_PHONE_NUMBER_ID }}
+          WHATSAPP_TO: ${{ secrets.WHATSAPP_TO }}
+          WHATSAPP_TEMPLATE: ${{ vars.WHATSAPP_TEMPLATE }}
+          WHATSAPP_LANG: ${{ vars.WHATSAPP_LANG }}
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: python -m stock_scanner.alerts.whatsapp_alert

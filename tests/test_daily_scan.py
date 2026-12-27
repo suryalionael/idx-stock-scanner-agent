@@ -32,7 +32,7 @@ def cfg(tmp_path, monkeypatch):
     path.write_text(yaml.safe_dump({"base_dir": str(tmp_path), "universe_path": "u.csv", "enrichment": off}))
     monkeypatch.setattr(publisher, "export_ihsg_bundle", lambda **k: None)
     monkeypatch.setattr(run_daily_scan, "_prewarm_financials", lambda df: None)
-    monkeypatch.setattr("stock_scanner.pipeline.performance.run_performance", lambda: None)
+    monkeypatch.setattr("stock_scanner.pipeline.run_daily_scan.run_performance", lambda: None)
     return path
 
 

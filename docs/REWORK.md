@@ -39,11 +39,11 @@ Instagram was dropped: its messaging API is built for replying to people who mes
 
 ## Design
 
-**Pipeline.** One workflow, `daily.yml`: scan → evaluate past signals → movers → site data → WhatsApp. It runs at 17:30 WIB, with a 05:00 WIB retry. The target session is "the last session that has closed", not "today", so a run that starts after midnight still works. A run exits early if that session is already published, and fails if fewer than half the stocks have data for it yet.
+**Pipeline.** One workflow, `daily.yml`: scan → evaluate past signals → movers → site data → WhatsApp. It runs at 17:37 WIB, with a 05:17 WIB retry. The target session is "the last session that has closed", not "today", so a run that starts after midnight still works. A run exits early if that session is already published, and fails if fewer than half the stocks have data for it yet.
 
 **Prices.** Each update re-downloads the last few stored sessions. If the overlap disagrees with what is stored (split or dividend), the full history is downloaded again. An evaluation open more than 36% away from the previous close, or outside that day's range, is treated as missing: IDX price limits make it impossible.
 
-**Backtest.** `stock_scanner/backtest/` replays the live rule code over about five years. Buy at the next open, sell at the close 1, 5, 10 or 20 sessions later, 0.4% round-trip cost. The benchmark is the average liquid stock over the same window. The holding period is chosen on the first 60% of dates; the last 40% is evaluated once. A rule is "proven" when its excess return after costs is positive in both parts and the unseen part has t ≥ 2. Results go to `data/published/backtest.json` weekly.
+**Backtest.** `stock_scanner/backtest/` replays the live rule code over about five years. Buy at the next open, sell at the close 1, 5, 10 or 20 sessions later, 0.4% round-trip cost. The benchmark is the average liquid stock over the same window. The holding period is chosen on the first 60% of dates; the last 40% is evaluated once. A rule is "proven" when its excess return after costs is positive in both parts and the unseen part has t ≥ 2. Results go to `data/published/backtest.json` every Friday, as part of the daily job.
 
 Known limits: stocks delisted since are missing, which flatters results. Fundamental filters are not replayed, because their history is not available.
 

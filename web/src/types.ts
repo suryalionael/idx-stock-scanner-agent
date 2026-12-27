@@ -53,7 +53,7 @@ export interface Pick extends Head {
 export interface Today {
   session: string
   next_session: string
-  ihsg: { close: number; change: number }
+  ihsg: { close: number; change: number } | null
   breadth: { up: number; down: number; flat: number }
   backtest: Backtest
   picks: Pick[]

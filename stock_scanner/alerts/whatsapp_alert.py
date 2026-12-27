@@ -1,86 +1,112 @@
-"""WhatsApp alert sender — stub / placeholder.
+"""Send the daily summary over WhatsApp (Meta Cloud API).
 
-TODO: Implement using one of:
-    A) Twilio WhatsApp API  (https://www.twilio.com/whatsapp)
-    B) 360dialog / WABA     (https://docs.360dialog.com/)
-    C) Meta Cloud API       (https://developers.facebook.com/docs/whatsapp/cloud-api)
+    python -m stock_scanner.alerts.whatsapp_alert            # send
+    python -m stock_scanner.alerts.whatsapp_alert --dry-run  # only print it
 
-Quick-start with Twilio (Option A):
-    pip install twilio
-    export TWILIO_ACCOUNT_SID=...
-    export TWILIO_AUTH_TOKEN=...
-    export TWILIO_WHATSAPP_FROM=whatsapp:+14155238886   # Twilio sandbox number
-    export WHATSAPP_TO=whatsapp:+628xxxxxxxxxx          # your number
+WhatsApp only lets a business start a conversation with a pre-approved template,
+so the text lives in Meta's template manager and we fill in four values:
 
-Required env vars (when implemented):
-    TWILIO_ACCOUNT_SID
-    TWILIO_AUTH_TOKEN
-    TWILIO_WHATSAPP_FROM
-    WHATSAPP_TO
+    {{1}} session date   {{2}} the picks   {{3}} the caution line   {{4}} site link
 
-Usage (once implemented):
-    sender = WhatsAppSender()
-    sender.send("📊 IDX Morning Alert...")
+Environment: WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_TO (comma separated),
+and optionally WHATSAPP_TEMPLATE, WHATSAPP_LANG, SITE_URL.
 """
 from __future__ import annotations
 
+import argparse
+import json
 import os
+import re
+from pathlib import Path
 
+import requests
 from loguru import logger
 
-from stock_scanner.alerts.base import AlertResult, BaseAlertSender
+API = "https://graph.facebook.com/v23.0"
+REQUIRED = ("WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_TO")
+MAX_PICKS = 5
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des")
 
 
-class WhatsAppSender(BaseAlertSender):
-    """WhatsApp alert sender via Twilio.
+def _one_line(text: str) -> str:
+    """Meta rejects values with line breaks, tabs or long runs of spaces."""
+    return re.sub(r"\s+", " ", text).strip()
 
-    Status: NOT IMPLEMENTED — returns a friendly error until wired up.
 
-    To implement:
-        1. pip install twilio (add to pyproject.toml optional deps)
-        2. Uncomment and fill the implementation below
-        3. Set the env vars listed above
-        4. Wire into the morning alert runner
-    """
+def _number(v: float) -> str:
+    return f"{v:,.0f}".replace(",", ".")
 
-    def __init__(
-        self,
-        account_sid: str | None = None,
-        auth_token: str | None = None,
-        from_: str | None = None,
-        to: str | None = None,
-    ) -> None:
-        self.account_sid = account_sid or os.getenv("TWILIO_ACCOUNT_SID", "")
-        self.auth_token  = auth_token  or os.getenv("TWILIO_AUTH_TOKEN", "")
-        self.from_       = from_       or os.getenv("TWILIO_WHATSAPP_FROM", "")
-        self.to          = to          or os.getenv("WHATSAPP_TO", "")
 
-    @property
-    def channel_name(self) -> str:
-        return "WhatsApp"
+def build_values(today: dict, site_url: str) -> list[str]:
+    year, month, day = today["session"].split("-")
+    picks = today["picks"]
+    parts = [
+        f"{p['ticker']} beli {'-'.join(dict.fromkeys(_number(p['levels'][k]) for k in ('entry_low', 'entry_high')))}, "
+        f"target {_number(p['levels']['tp_low'])}, stop {_number(p['levels']['cutloss'])}"
+        for p in picks[:MAX_PICKS]
+    ]
+    if len(picks) > MAX_PICKS:
+        parts.append(f"dan {len(picks) - MAX_PICKS} lainnya")
+    proven = any(r.get("status") == "proven" for r in today["backtest"]["rules"].values())
+    caution = "Aturan yang terbukti ditandai di situs." if proven else "Belum ada aturan yang terbukti mengalahkan pasar."
+    return [_one_line(v) for v in (
+        f"{int(day)} {_MONTHS[int(month) - 1]} {year}",
+        "; ".join(parts) or "Tidak ada saham yang lolos saringan",
+        caution,
+        site_url or "-",
+    )]
 
-    def send(self, message: str) -> AlertResult:
-        """TODO: implement real Twilio send.
 
-        Example implementation (uncomment after pip install twilio):
-        ---
-        from twilio.rest import Client
-        client = Client(self.account_sid, self.auth_token)
-        msg = client.messages.create(
-            from_=self.from_,
-            body=message,
-            to=self.to,
-        )
-        return AlertResult(
-            success=msg.status not in ("failed", "undelivered"),
-            channel=self.channel_name,
-            error=msg.error_message,
-        )
-        ---
-        """
-        err = (
-            "WhatsAppSender is not yet implemented. "
-            "See whatsapp_alert.py for instructions on wiring Twilio."
-        )
-        logger.warning(err)
-        return AlertResult(success=False, channel=self.channel_name, error=err)
+def send(values: list[str], env: dict[str, str]) -> int:
+    """Send to every recipient. Returns how many were accepted."""
+    sent = 0
+    for to in filter(None, (re.sub(r"\D", "", n) for n in env["WHATSAPP_TO"].split(","))):
+        body = {
+            "messaging_product": "whatsapp",
+            "to": to,
+            "type": "template",
+            "template": {
+                "name": env.get("WHATSAPP_TEMPLATE") or "idx_daily",
+                "language": {"code": env.get("WHATSAPP_LANG") or "id"},
+                "components": [{"type": "body", "parameters": [{"type": "text", "text": v} for v in values]}],
+            },
+        }
+        try:
+            r = requests.post(
+                f"{API}/{env['WHATSAPP_PHONE_NUMBER_ID']}/messages",
+                json=body, headers={"Authorization": f"Bearer {env['WHATSAPP_TOKEN']}"}, timeout=20,
+            )
+        except requests.RequestException as exc:
+            logger.error(f"WhatsApp could not be reached: {type(exc).__name__}")
+            continue
+        if r.ok:
+            sent += 1
+        else:
+            # Never log the recipient: workflow logs of a public repo are public.
+            try:
+                reason = r.json()["error"]["message"]
+            except (ValueError, KeyError, TypeError):
+                reason = "no reason given"
+            logger.error(f"WhatsApp refused the message ({r.status_code}): {reason.replace(to, '***')}")
+    return sent
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--data", type=Path, default=Path("site-data/today.json"))
+    ap.add_argument("--dry-run", action="store_true")
+    a = ap.parse_args(argv)
+    env = dict(os.environ)
+    values = build_values(json.loads(a.data.read_text(encoding="utf-8")), env.get("SITE_URL", ""))
+    if a.dry_run:
+        print("\n".join(f"{{{{{i}}}}} {v}" for i, v in enumerate(values, 1)))
+        return 0
+    missing = [k for k in REQUIRED if not env.get(k)]
+    if missing:
+        logger.info(f"WhatsApp is not set up ({', '.join(missing)} missing). Nothing sent.")
+        return 0
+    return 0 if send(values, env) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

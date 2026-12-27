@@ -16,7 +16,7 @@ fundamentals_dir: "data/fundamentals"
 risk_dir: "data/risk"           # UMA / special monitoring override CSV
 
 # --- Data fetch ---
-lookback_years: 3
+lookback_years: 5
 batch_size: 20           # jumlah ticker per batch yfinance download
 max_gap_fill_days: 2     # hari kerja — gap ≤ ini di-ffill; lebih besar → log info
 

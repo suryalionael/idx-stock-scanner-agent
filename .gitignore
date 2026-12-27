@@ -82,6 +82,7 @@ Signal List (IDX_SCANNER).xlsx
 
 # Price data goes to the `site-data` branch, never to main
 data/published/ihsg_recent.parquet
+data/published/latest_scan.json
 site-data/
 web/node_modules/
 web/dist/

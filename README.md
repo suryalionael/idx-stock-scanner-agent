@@ -1,102 +1,76 @@
-# idx-stock-scanner-agent
+# Pemindai IDX
 
-AI-powered daily scanner untuk saham IDX (Bursa Efek Indonesia).
-**Decision-support tool — bukan jaminan profit**
+A rule-based scanner for the Indonesia Stock Exchange that is honest about whether its rules work. After each close it scans about 830 stocks, publishes a short list with entry, target and stop prices, and counts every past signal against the IHSG, losses included.
 
----
+**No rule has beaten the market after costs so far.** The latest backtest is in [`data/published/backtest.json`](data/published/backtest.json) and on the site's Rekam jejak page. This is a research tool, not investment advice.
 
-## Arsitektur
-
-Pipeline tiga lapis: **Rules → ML → LLM**
+## How it works
 
 ```
-DataFetcher → Validator → FeatureEngine → SignalEngine → MLRanker → ExplainAgent
-     ↓             ↓            ↓               ↓            ↓            ↓
-  OHLCV raw    clean data    indicators      rule signal    ml_prob     narasi
-  (yfinance)   + gaps        (24 kolom)     + score        (XGBoost)   (Claude)
+GitHub Actions, 17:37 WIB (retry 05:17)
+  scan → archive and evaluate signals → site data → WhatsApp
+                                          │
+                                 site-data branch (one commit)
+                                          │
+                                 web/ on Vercel reads it
 ```
 
-| Layer | Peran |
+| Path | What it does |
 |---|---|
-| **Rules** (SignalEngine) | Filter awal + guardrail. Reject saham tidak layak sebelum ML menyentuhnya. |
-| **ML** (MLRanker) | Ranking probabilistik: seberapa besar kemungkinan return > X% dalam N hari. |
-| **LLM** (ExplainAgent) | Narasi singkat per ticker: kenapa signal ini muncul, apa yang perlu diperhatikan. |
+| `stock_scanner/pipeline/run_daily_scan.py` | Downloads prices, applies the rules and filters, writes the scan |
+| `stock_scanner/pipeline/performance.py` | Archives every signal and its next-day result |
+| `stock_scanner/backtest/` | Replays the same rules over five years of prices |
+| `stock_scanner/site_data.py` | Writes the JSON files the site reads |
+| `stock_scanner/alerts/whatsapp_alert.py` | Sends the daily summary |
+| `web/` | The site: Hari ini, Saham, Rekam jejak, Pergerakan |
 
----
+Rule thresholds live in `stock_scanner/configs/scanner_config.yaml`. The design and its trade-offs are in [`docs/REWORK.md`](docs/REWORK.md).
 
-## Komponen
+## Run it locally
 
-### `stock_scanner/pipeline/`
-
-| File | Fungsi |
-|---|---|
-| `fetch_base.py` | `BaseFetcher` abstract class — kontrak data provider |
-| `fetch_yfinance.py` | `YFinanceFetcher` + `incremental_update()` — download & simpan ke Parquet |
-| `validator.py` | `validate()` + `validate_batch()` — data quality check |
-| `feature_builder.py` | `build_features()` — 20+ indikator teknikal (MA, RSI, MACD, ATR, dll.) |
-| `signal_engine.py` | `compute_signal()` — rule-based scoring + label (`BREAKOUT/PRE_MARKUP/WATCH/AVOID`) |
-| `ml_ranker.py` | `train_ranker()` + `score_candidates()` — XGBoost probability ranking |
-| `explain_agent.py` | `explain_signal()` — prompt builder → Claude API |
-| `run_daily_scan.py` | Entry point: fetch → validate → features → signal → rank → explain |
-
----
-
-## Alur Kerja Harian
-
-```
-1. Load ticker universe (configs/idx_universe.csv)
-2. Incremental update data OHLCV (yfinance, Parquet storage)
-3. Validate — bersihkan NaN, gap, harga negatif
-4. Build features — 20+ kolom teknikal
-5. SignalEngine — scoring + label per ticker
-6. MLRanker (opsional) — tambah kolom ml_prob
-7. ExplainAgent (opsional) — narasi per kandidat
-8. Simpan output: data/signals/ + data/ranked/
-```
-
-Jalankan:
-```bash
-python -m stock_scanner.pipeline.run_daily_scan --config stock_scanner/configs/scanner_config.yaml
-```
-
----
-
-## Setup
+Needs Python 3.11+ and Node 22+. Copy `stock_scanner/configs/idx_universe.csv.example` to `idx_universe.csv` and fill in your stocks.
 
 ```bash
-# Clone dan buat virtual env
-git clone <repo-url>
-cd idx-stock-scanner-agent
-python -m venv .venv && source .venv/bin/activate
-
-# Install dependencies
 pip install -e ".[dev]"
-
-# Siapkan universe ticker
-cp stock_scanner/configs/idx_universe.csv.example stock_scanner/configs/idx_universe.csv
-# Edit: tambahkan ticker IDX kamu (format: ticker,is_active)
-
-# Jalankan scan pertama
 python -m stock_scanner.pipeline.run_daily_scan
+python -m stock_scanner.backtest.run
+python -m stock_scanner.site_data --out web/public/data
+npm --prefix web ci
+npm --prefix web run dev
 ```
 
----
+Tests: `pytest`, `ruff check .`, `npm --prefix web test`.
 
-## Output
+## Set up
 
-```
-data/
-  raw/          # OHLCV per ticker (Parquet)
-  features/     # feature matrix per scan date (Parquet)
-  signals/      # signals + scores per scan date (Parquet + CSV)
-  ranked/       # top candidates per scan date (CSV)
-models/
-  ranker.pkl    # trained XGBoost model (setelah train_ranker dijalankan)
-```
+**GitHub.** The secret `IDX_UNIVERSE_CSV` holds the stock list. Run the *Daily scan* workflow once by hand to create the `site-data` branch.
 
----
+**Vercel.** Import the repository with `web` as the root directory. No environment variables are needed. Set `VITE_DATA_URL` only if the data lives somewhere else.
 
-## Disclaimer
+**WhatsApp** (optional; without it the job simply skips the message):
 
-Tool ini dibuat untuk edukasi dan riset pribadi.
-Output bukan rekomendasi investasi. Selalu lakukan due diligence sendiri.
+1. Create an app with WhatsApp at [developers.facebook.com](https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started). The free test number can message up to five verified numbers.
+2. Create a template named `idx_daily`, category Utility, language Indonesian:
+   ```
+   Hasil pemindaian IDX {{1}}: {{2}}. Catatan: {{3}} Selengkapnya: {{4}} (bukan nasihat investasi)
+   ```
+3. Create a permanent token with a [system user](https://developers.facebook.com/blog/post/2022/12/05/auth-tokens).
+4. Add the secrets `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` and `WHATSAPP_TO` (numbers like `62811…`, comma separated), and the variable `SITE_URL`.
+
+Preview the message with `python -m stock_scanner.alerts.whatsapp_alert --data web/public/data/today.json --dry-run`.
+
+## Every year
+
+Add next year's exchange holidays to `stock_scanner/utils/trading_calendar.py` when IDX announces them.
+
+## How a rule is judged
+
+Buy at the next open, sell at the close after 1, 5, 10 or 20 sessions, pay 0.4% in costs, and compare with the average liquid stock over the same days. The holding period is chosen on the first 60% of the dates. The last 40% is used once, to judge.
+
+| Verdict | Meaning |
+|---|---|
+| Terbukti | Beat the market in both periods, and the unseen one is unlikely to be luck (t ≥ 2) |
+| Belum terbukti | Anything in between |
+| Merugi | Lost to the market in both periods; left out of the daily list |
+
+Known limits: stocks that have since been delisted are missing, which flatters results, and fundamental filters are not replayed.
