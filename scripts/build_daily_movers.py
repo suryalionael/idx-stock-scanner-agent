@@ -2,7 +2,7 @@
 """Build the daily movers >10% table + published JSON artifact.
 
 Standalone, non-production feature: does NOT touch signal_engine.py,
-scanner_config.yaml, ml_ranker.py, or any promotion path, and is not read by
+scanner_config.yaml, or any promotion path, and is not read by
 the live morning scan. See stock_scanner/pipeline/daily_movers.py (metric
 computation) and stock_scanner/db/daily_movers.py (persistence).
 

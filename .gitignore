@@ -25,7 +25,7 @@ data/ranked/
 data/news/
 data/foreign/
 # data/broker/ sengaja TIDAK di-exclude — cache broker parquet harus di-track
-# agar Streamlit Cloud bisa membaca top_buyer/top_seller tanpa API call
+# agar histori broker tetap tersedia tanpa API call
 # data/broker/
 data/shareholders/
 data/fundamentals/
@@ -79,3 +79,12 @@ cv-generator-gas/
 jakarta-flood-risk/
 succesful_signal/
 Signal List (IDX_SCANNER).xlsx
+
+# Price bundles are published to the `site-data` branch, never committed to main
+data/published/ohlc_recent.parquet
+data/published/ihsg_recent.parquet
+site-data/
+web/node_modules/
+web/dist/
+web/public/data/
+.vercel/

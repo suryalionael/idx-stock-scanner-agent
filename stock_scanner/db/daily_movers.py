@@ -3,7 +3,7 @@ stock_scanner/pipeline/daily_movers.py for metric computation and
 scripts/build_daily_movers.py for the orchestrator.
 
 Non-production, standalone feature: not read by signal_engine.py,
-ml_ranker.py, or any promotion path. data/db/signals.db is gitignored and
+or any promotion path. data/db/signals.db is gitignored and
 rebuilt fresh on every CI runner (same rationale as
 stock_scanner/db/registry_io.py and stock_scanner/db/knowledge_base.py), so
 history lives in the committed data/published/daily_movers.json mirror —

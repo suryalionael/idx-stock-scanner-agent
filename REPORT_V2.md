@@ -2,7 +2,7 @@
 
 **Date**: 2026-05-21  
 **Branch**: `audit-fixes-v2`  
-**Author**: Claude (audit-driven refactor)
+**Author**: Audit-driven refactor
 
 ---
 

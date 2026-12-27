@@ -5,7 +5,7 @@ produced by stock_scanner.pipeline.performance) down to the ones whose
 realized close-to-close return exceeds the 10% threshold, ranks them, and
 best-effort enriches with quality/ML scores when a same-day ranked file is
 available. Not wired into signal_engine.py, scanner_config.yaml,
-ml_ranker.py, or any promotion path — see scripts/build_top_signals.py for
+or any promotion path — see scripts/build_top_signals.py for
 the orchestrator and stock_scanner/db/top_signals.py for persistence.
 
 Return definition: forward_return_pct = pct_close / 100, where pct_close is

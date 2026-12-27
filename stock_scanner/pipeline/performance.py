@@ -5,8 +5,7 @@ changed). For each trading day it:
 
   1. Archives the Swing and Scalping signal lists (permanent snapshot).
   2. Evaluates each signal against the NEXT valid market session's OHLC.
-  3. Writes daily CSV + a ready-to-read Excel workbook, and updates the
-     permanent archive / results CSVs.
+  3. Updates the permanent archive / results CSVs.
 
 Convention (per product spec)
 -----------------------------
@@ -33,9 +32,6 @@ Strategy membership
 Outputs (all under data/performance/)
   signals_archive.csv                 — permanent signal snapshots (append/dedup)
   signal_results.csv                  — permanent evaluated results (upsert)
-  daily/swing_YYYY-MM-DD.csv           — Swing signals for that signal date
-  daily/scalping_YYYY-MM-DD.csv        — Scalping signals for that signal date
-  daily/signal_list_YYYY-MM-DD.xlsx    — Swing + Scalping sheets + win-rate
 """
 
 from __future__ import annotations
@@ -50,7 +46,6 @@ _ROOT = Path(__file__).parent.parent.parent
 _SIGNALS_DIR = _ROOT / "data" / "signals"
 _RAW_DIR = _ROOT / "data" / "raw"
 _PERF_DIR = _ROOT / "data" / "performance"
-_DAILY_DIR = _PERF_DIR / "daily"
 
 _ARCHIVE_CSV = _PERF_DIR / "signals_archive.csv"
 _RESULTS_CSV = _PERF_DIR / "signal_results.csv"
@@ -250,103 +245,6 @@ def _upsert(existing: pd.DataFrame, new: pd.DataFrame, keys: list[str]) -> pd.Da
 
 
 # ---------------------------------------------------------------------------
-# Excel writer
-# ---------------------------------------------------------------------------
-
-
-def _write_excel(path: Path, swing: pd.DataFrame, scalping: pd.DataFrame, signal_date: str) -> None:
-    """Ready-to-read workbook: a sheet per strategy, % formatting, W/L colour,
-    win-rate summary at the top. Best-effort (skipped if openpyxl missing)."""
-    try:
-        from openpyxl.styles import Alignment, Font, PatternFill
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("openpyxl not available — skipping Excel ({}).", exc)
-        return
-
-    disp_cols = [
-        "ticker",
-        "signal",
-        "prev",
-        "open",
-        "close",
-        "high",
-        "pct_high",
-        "pct_close",
-        "wl_high",
-        "wl_close",
-        "eval_date",
-        "status",
-    ]
-    headers = [
-        "Signal",
-        "Type",
-        "Prev",
-        "Open",
-        "Close",
-        "High",
-        "Percentage High",
-        "Percentage Close",
-        "W/L High",
-        "W/L Close",
-        "Eval Date",
-        "Status",
-    ]
-
-    win_fill = PatternFill("solid", fgColor="C6EFCE")
-    loss_fill = PatternFill("solid", fgColor="FFC7CE")
-    hdr_fill = PatternFill("solid", fgColor="1F2937")
-    hdr_font = Font(color="FFFFFF", bold=True)
-
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with pd.ExcelWriter(path, engine="openpyxl") as xw:
-        for sheet, df in (("Swing", swing), ("Scalping", scalping)):
-            ev = df[df["status"] == "evaluated"] if not df.empty else df
-            n = len(ev)
-            wins = int((ev["wl_close"] == "W").sum()) if n else 0
-            wr = round(wins / n * 100, 1) if n else 0.0
-            pend = int((df["status"] == "pending").sum()) if not df.empty else 0
-
-            ws = xw.book.create_sheet(sheet)
-            ws["A1"] = f"{sheet} — Review sesi market {signal_date}"
-            ws["A1"].font = Font(bold=True, size=13)
-            ws["A2"] = f"Win Rate: {wr}%  ({wins}W / {n - wins}L of {n} evaluated" + (
-                f", {pend} pending)" if pend else ")"
-            )
-            ws["A2"].font = Font(bold=True, color="2563EB")
-
-            start = 4
-            for j, h in enumerate(headers, 1):
-                cell = ws.cell(row=start, column=j, value=h)
-                cell.fill = hdr_fill
-                cell.font = hdr_font
-                cell.alignment = Alignment(horizontal="center")
-
-            if df.empty:
-                ws.cell(row=start + 1, column=1, value="(tidak ada sinyal)")
-            else:
-                for i, (_, r) in enumerate(df.iterrows(), start=start + 1):
-                    for j, col in enumerate(disp_cols, 1):
-                        ws.cell(row=i, column=j, value=r.get(col))
-                    # % formatting
-                    for jc in (7, 8):  # pct_high, pct_close columns
-                        ws.cell(row=i, column=jc).number_format = '0.00"%"'
-                    # W/L colour (High = col 9, Close = col 10)
-                    for jc, key in ((9, "wl_high"), (10, "wl_close")):
-                        wl = r.get(key)
-                        if wl == "W":
-                            ws.cell(row=i, column=jc).fill = win_fill
-                        elif wl == "L":
-                            ws.cell(row=i, column=jc).fill = loss_fill
-            # widths
-            for j, w in enumerate([12, 13, 10, 10, 10, 10, 15, 16, 10, 10, 12, 11], 1):
-                ws.column_dimensions[chr(64 + j)].width = w
-
-        # openpyxl always creates a default "Sheet" — remove it.
-        if "Sheet" in xw.book.sheetnames:
-            del xw.book["Sheet"]
-
-
-# ---------------------------------------------------------------------------
 # Per-date processing + orchestrator
 # ---------------------------------------------------------------------------
 
@@ -362,7 +260,6 @@ def process_date(
     signals_dir = signals_dir or _SIGNALS_DIR
     raw_dir = raw_dir or _RAW_DIR
     perf_dir = perf_dir or _PERF_DIR
-    daily_dir = perf_dir / "daily"
 
     f = signals_dir / f"{signal_date}.parquet"
     if not f.exists():
@@ -380,7 +277,6 @@ def process_date(
             pass
 
     archive_rows, result_rows, per_strategy = [], [], {}
-    daily_dir.mkdir(parents=True, exist_ok=True)
 
     for strategy in ("swing", "scalping"):
         lst = _signal_list(df, strategy)
@@ -391,11 +287,6 @@ def process_date(
         sdf = (
             pd.DataFrame(rows, columns=_RESULT_COLS) if rows else pd.DataFrame(columns=_RESULT_COLS)
         )
-
-        # NOTE: daily review files are written keyed by EVAL DATE (the market
-        # session reviewed) in _rebuild_daily_reviews(), not by signal_date —
-        # see run_performance(). This is what makes the review dated by today's
-        # market session instead of lagging one day behind on the signal date.
 
         for _, r in lst.iterrows():
             archive_rows.append(
@@ -432,36 +323,6 @@ def process_date(
     ).to_csv(_RESULTS_CSV, index=False)
 
     return per_strategy
-
-
-def _rebuild_daily_reviews(perf_dir: Path | None = None) -> list[str]:
-    """(Re)write daily review files keyed by EVAL DATE — the market session being
-    reviewed — from the evaluated rows in signal_results.csv. This is the date the
-    user sees: a session that closed today (06-10) produces *_2026-06-10 files,
-    not a file dated by the prior signal session (06-09).
-
-    Returns the list of eval dates written.
-    """
-    perf_dir = perf_dir or _PERF_DIR
-    daily_dir = perf_dir / "daily"
-    daily_dir.mkdir(parents=True, exist_ok=True)
-
-    res = _read_csv(perf_dir / "signal_results.csv")
-    if res.empty or "eval_date" not in res.columns:
-        return []
-    ev = res[(res["status"] == "evaluated") & res["eval_date"].notna()].copy()
-    if ev.empty:
-        return []
-
-    written: list[str] = []
-    for eval_date, grp in ev.groupby(ev["eval_date"].astype(str)):
-        sw = grp[grp["strategy"] == "swing"].reset_index(drop=True)
-        sc = grp[grp["strategy"] == "scalping"].reset_index(drop=True)
-        sw[_RESULT_COLS].to_csv(daily_dir / f"swing_{eval_date}.csv", index=False)
-        sc[_RESULT_COLS].to_csv(daily_dir / f"scalping_{eval_date}.csv", index=False)
-        _write_excel(daily_dir / f"signal_list_{eval_date}.xlsx", sw, sc, eval_date)
-        written.append(eval_date)
-    return sorted(written)
 
 
 def _reevaluate_pending(raw_dir: Path | None = None, perf_dir: Path | None = None) -> int:
@@ -528,19 +389,11 @@ def run_performance(
     if filled:
         logger.info("Performance: filled {} pending signal(s) from refreshed OHLC.", filled)
 
-    # Daily review files keyed by eval (market) date — the date the user reviews.
-    review_dates = _rebuild_daily_reviews(perf_dir)
-    if review_dates:
-        logger.info(
-            "Performance reviews written thru market date {} ({} sessions).",
-            review_dates[-1],
-            len(review_dates),
-        )
     return out
 
 
 # ---------------------------------------------------------------------------
-# Read helpers for dashboard / Telegram
+# Read helpers for reporting
 # ---------------------------------------------------------------------------
 
 
@@ -644,7 +497,7 @@ def run_performance_evening(
 
 def win_rate_recap(eval_date: str, perf_dir: Path | None = None) -> dict:
     """Per-strategy win-rate summary for one EVAL (market) date — the reviewed
-    session — for Telegram/dashboard."""
+    session."""
     df = load_results(perf_dir)
     out = {}
     if df.empty:
@@ -675,46 +528,6 @@ def latest_evaluated_date(perf_dir: Path | None = None) -> Optional[str]:
     return None if ev.empty else str(ev["eval_date"].max())
 
 
-def send_daily_excel_telegram(eval_date: str | None = None, perf_dir: Path | None = None) -> bool:
-    """Best-effort: upload the daily Signal List performance .xlsx to Telegram with
-    a short win-rate caption. Fail-safe — never raises and never blocks file
-    generation. Token/chat come from TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID (repo
-    secrets). Defaults to the latest evaluated session. Returns True on success.
-    """
-    perf_dir = perf_dir or _PERF_DIR
-    try:
-        eval_date = eval_date or latest_evaluated_date(perf_dir)
-        if not eval_date:
-            logger.info("Telegram: no evaluated session yet — nothing to send.")
-            return False
-        xlsx = perf_dir / "daily" / f"signal_list_{eval_date}.xlsx"
-        if not xlsx.exists():
-            logger.warning("Telegram: {} not found — skip.", xlsx.name)
-            return False
-
-        recap = win_rate_recap(eval_date, perf_dir)
-
-        def _line(strat: str) -> str:
-            d = recap.get(strat, {})
-            wr = d.get("win_rate")
-            tail = f" · WR {wr}%" if wr is not None else ""
-            return f"{strat.title()}: {d.get('wins', 0)}W / {d.get('signals', 0)}{tail}"
-
-        caption = (
-            "📋 Signal List Performance — sesi market "
-            f"{eval_date}\n{_line('swing')}\n{_line('scalping')}"
-        )
-        from stock_scanner.alerts.telegram_alert import TelegramAlert
-
-        res = TelegramAlert().send_document(xlsx, caption=caption)
-        ok = bool(getattr(res, "success", False))
-        logger.info("Telegram: daily Excel for {} {}.", eval_date, "sent" if ok else "send failed")
-        return ok
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Telegram: daily Excel send skipped ({}).", exc)
-        return False
-
-
 if __name__ == "__main__":
     import argparse
 
@@ -725,15 +538,8 @@ if __name__ == "__main__":
         action="store_true",
         help="Evening mode: fetch same-day OHLC for pending tickers, then evaluate.",
     )
-    p.add_argument(
-        "--telegram",
-        action="store_true",
-        help="After evaluating, send the latest daily Excel to Telegram (fail-safe).",
-    )
     a = p.parse_args()
     if a.evening:
         run_performance_evening()
     else:
         run_performance(dates=[a.date] if a.date else None)
-    if a.telegram:
-        send_daily_excel_telegram()

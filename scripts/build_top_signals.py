@@ -4,7 +4,7 @@
 Standalone, non-production daily persistence: filters already-evaluated
 signals (data/performance/signal_results.csv) down to forward_return_pct >
 10%, ranks them, and mirrors the result to a local SQLite table + committed
-JSON. Does NOT touch signal_engine.py, scanner_config.yaml, ml_ranker.py, or
+JSON. Does NOT touch signal_engine.py, scanner_config.yaml, or
 any promotion path, and is not the knowledge_base table (Learning Agent
 Phase 1) — see stock_scanner/pipeline/top_signals.py and
 stock_scanner/db/top_signals.py.

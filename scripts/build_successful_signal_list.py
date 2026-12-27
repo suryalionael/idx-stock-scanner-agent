@@ -115,7 +115,7 @@ def main() -> None:
 
 def _write_excel(df: pd.DataFrame) -> None:
     try:
-        from openpyxl.styles import Font, PatternFill, Alignment
+        from openpyxl.styles import Alignment, Font, PatternFill
     except Exception as exc:  # noqa: BLE001
         logger.warning("openpyxl tidak tersedia — fallback ke CSV ({}).", exc)
         df.to_csv(_OUT_PATH.with_suffix(".csv"), index=False)

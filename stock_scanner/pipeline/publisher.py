@@ -17,7 +17,6 @@ Format payload:
     "pre_markup": [ { ticker fields... }, ... ],
     "scalping":   [ { ticker fields... }, ... ],   # SCALPING_HIGH saja
     "watch":      [ { ticker fields... }, ... ],
-    "ai_summary": str | null,                      # Claude AI summary jika ada
   }
 
 Usage:
@@ -83,8 +82,6 @@ _TICKER_COLS = [
     "news_sentiment_score", "news_count_3d", "news_data_status",
     # Quality filters
     "final_status", "risk_flags",
-    # ML
-    "ml_prob",
 ]
 
 # Kolom yang harus dinormalisasi agar JSON-serializable
@@ -100,7 +97,7 @@ _FLOAT_COLS = {
     "ma20", "ma50", "ma200", "macd_histogram",
     "pe_ratio", "pbv", "roe_pct", "der", "public_float_pct",
     "ebitda", "eps", "revenue_growth_pct", "profit_growth_pct", "div_yield_pct",
-    "news_sentiment_score", "ml_prob",
+    "news_sentiment_score",
 }
 
 _WIB = timezone(timedelta(hours=7))
@@ -160,7 +157,6 @@ def _filter_tier(df: pd.DataFrame, signal: str) -> list[dict]:
 def build_published_payload(
     signals_df: pd.DataFrame,
     scan_date: str,
-    ai_summary: str | None = None,
     execution_date: str | None = None,
     is_live_scan: bool = True,
 ) -> dict:
@@ -170,7 +166,6 @@ def build_published_payload(
         signals_df     : DataFrame hasil scan harian (sudah di-enrich semua step).
         scan_date      : Tanggal data market (YYYY-MM-DD) — bisa berbeda dari
                          execution_date pada hari libur bursa.
-        ai_summary     : Ringkasan teks Claude (opsional).
         execution_date : Tanggal script dijalankan (YYYY-MM-DD). Sama dengan
                          scan_date pada hari bursa normal. Berbeda saat libur.
         is_live_scan   : True jika execution_date == scan_date (hari bursa aktif).
@@ -255,7 +250,6 @@ def build_published_payload(
         "scalping":    scalp_list,
         "watch":       watch_list,
         "all_tickers": all_ticker_list,   # semua ticker — dashboard parity
-        "ai_summary":  ai_summary,
     }
 
     logger.debug(
@@ -268,7 +262,6 @@ def build_published_payload(
 def export_latest_dashboard_data(
     signals_df: pd.DataFrame,
     scan_date: str,
-    ai_summary: str | None = None,
     output_path: Path | None = None,
     execution_date: str | None = None,
     is_live_scan: bool = True,
@@ -278,7 +271,6 @@ def export_latest_dashboard_data(
     Args:
         signals_df  : DataFrame hasil scan harian.
         scan_date   : Format YYYY-MM-DD.
-        ai_summary  : Ringkasan Claude (opsional).
         output_path : Override lokasi file (default: data/published/latest_scan.json).
 
     Returns:
@@ -291,7 +283,8 @@ def export_latest_dashboard_data(
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     payload = build_published_payload(
-        signals_df, scan_date, ai_summary,
+        signals_df,
+        scan_date,
         execution_date=execution_date,
         is_live_scan=is_live_scan,
     )
@@ -314,7 +307,7 @@ def export_latest_dashboard_data(
 
 # ---------------------------------------------------------------------------
 # Recent OHLCV bundle — committed so the deployed dashboard renders charts
-# without live yfinance (rate-limited on Streamlit Cloud's shared IPs).
+# without live yfinance .
 # ---------------------------------------------------------------------------
 
 _OHLC_BUNDLE_PATH = _PUBLISHED_DIR / "ohlc_recent.parquet"

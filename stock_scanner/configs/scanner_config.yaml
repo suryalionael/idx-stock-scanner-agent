@@ -14,7 +14,6 @@ broker_dir: "data/broker"
 shareholder_dir: "data/shareholders"
 fundamentals_dir: "data/fundamentals"
 risk_dir: "data/risk"           # UMA / special monitoring override CSV
-model_path: "models/ranker.pkl"
 
 # --- Data fetch ---
 lookback_years: 3
@@ -78,12 +77,7 @@ signal_caps:
   pre_markup: 30
   watch: 50
 
-# --- Explain agent (Claude API) ---
-explain:
-  enabled: false         # set true setelah ANTHROPIC_API_KEY dikonfigurasi
-  max_tickers: 10        # maksimal ticker yang di-explain per scan (hemat API cost)
-
-# --- ML ranking ---
+# --- Trading levels ---
 # min_rr: minimum Risk:Reward setelah tick rounding untuk trade_setup_status = "active"
 # Di bawah ini → "low_rr" (level tetap dihitung, tapi tidak di-rank aktif)
 min_rr: 1.5
@@ -124,30 +118,3 @@ quality_filters:
   penalty_vol_exhaustion: 0.2       # vol spike exhaustion → -0.2
   penalty_uma: 1.0                  # is_uma → -1.0
   penalty_data_missing: 0.5         # fundamental_status missing → -0.5
-
-# ---------------------------------------------------------------------------
-# KNOWLEDGE APPLICATION — bounded ranking adjustment from curated AI Lab
-# knowledge (data/published/knowledge_report.json). See
-# stock_scanner/pipeline/knowledge_application.py. Read-only, no LLM, no
-# SQLite at scan time. Only applies within an existing signal tier — never
-# changes signal/final_status. No-op (byte-identical output) if the file
-# is missing/empty or nothing applicable matches.
-# ---------------------------------------------------------------------------
-knowledge_application:
-  enabled: true
-  bonus_scale: 1.0        # scale of (shrunk_win_rate - 0.5) per matched entry, before lifecycle weighting
-  max_total_bonus: 0.5    # hard cap on the summed bonus per candidate (0-10 total_score scale)
-
-# ---------------------------------------------------------------------------
-# AI LAB AUTOMATION — post-scan generation/resolution/reflection/hypothesis/
-# knowledge chain (stock_scanner/ai_lab/pipeline.py::run_ai_pipeline()), run
-# as Step 12 of run_daily_scan.py — strictly after all production scoring/
-# ranking/filtering/publishing above. AI Lab output never feeds back into
-# production scoring, ranking, or filtering. See
-# docs/ADR_AI_AUTOMATION_AND_STOCK_DICTIONARY.md.
-# ---------------------------------------------------------------------------
-ai_lab:
-  enabled: true    # set false to disable the whole chain without a code revert
-
-# --- Logging ---
-log_level: "INFO"

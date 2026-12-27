@@ -72,7 +72,7 @@ STATUS_EXCL_REG       = "excluded_regulatory"
 STATUS_WATCH          = "watch_with_risk"
 STATUS_ELIGIBLE       = "eligible"
 
-# Statuses that should NOT appear in Telegram alerts (can be filtered)
+# Statuses that should NOT appear in alerts (can be filtered)
 EXCLUDED_STATUSES = {STATUS_EXCL_FUND, STATUS_EXCL_FLOAT, STATUS_EXCL_REG}
 
 

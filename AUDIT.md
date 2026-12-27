@@ -1,7 +1,7 @@
 # Codebase Audit — idx-stock-scanner-agent
 
 **Tanggal audit:** 2026-05-07  
-**Auditor:** Self-audit (Claude Sonnet 4.6)  
+**Auditor:** Self-audit  
 **Scope:** `stock_scanner/pipeline/` end-to-end  
 **Tone:** Jujur dan kritis. Kode ini dibuat untuk bootstrap cepat — bukan production-ready.
 

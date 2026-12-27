@@ -44,14 +44,14 @@ class BaseAlertSender(ABC):
     @property
     @abstractmethod
     def channel_name(self) -> str:
-        """Human-readable channel name used in logs, e.g. 'Telegram', 'WhatsApp'."""
+        """Human-readable channel name used in logs, e.g. 'WhatsApp'."""
 
     @abstractmethod
     def send(self, message: str) -> AlertResult:
         """Deliver message to the channel.
 
         Args:
-            message: Plain text or channel-specific markup (e.g. HTML for Telegram).
+            message: Plain text.
 
         Returns:
             AlertResult with success flag and optional error description.
