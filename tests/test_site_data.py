@@ -74,6 +74,8 @@ def test_export_writes_valid_json(tmp_path):
     today = strict("today.json")
     assert [p["ticker"] for p in today["picks"]] == ["AAAA"]
     assert today["picks"][0]["levels"] == levels
+    assert today["earlier"] == {"running": [], "ended": [], "summary": {"closed": 0, "wins": 0, "avg_return": None}}
+    assert (perf / "picks.csv").read_text().splitlines()[1].startswith("2026-12-23,AAAA.JK,PRE_MARKUP")
     assert strict("stock/AAAA.json")["past"][0]["r1"] is not None
     assert strict("track.json")["rules"]["PRE_MARKUP"][str(HOLDS[0])]["closed"] == 1
     assert {"stocks.json", "movers.json"} <= {p.name for p in out.iterdir()}

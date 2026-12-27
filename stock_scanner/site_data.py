@@ -2,7 +2,7 @@
 
     python -m stock_scanner.site_data --out site-data
 
-    today.json          market summary, rule verdicts and the short list
+    today.json          market summary, rule verdicts, the short list and what became of earlier picks
     stocks.json         one line per stock, for search
     stock/BBCA.json     chart, levels, fundamentals and past signals
     track.json          every past signal against the IHSG, losses included
@@ -20,6 +20,7 @@ import numpy as np
 import pandas as pd
 from loguru import logger
 
+from stock_scanner import picks as picks_log
 from stock_scanner.backtest.engine import COST, HOLDS, add_forward_returns
 from stock_scanner.pipeline.quality_filters import EXCLUDED_STATUSES
 from stock_scanner.reference.issuers import get_company_name, get_sector
@@ -30,6 +31,7 @@ MAX_PICKS = 10
 MOVER_SESSIONS = 10
 MOVERS_PER_SIDE = 15
 MIN_TURNOVER = 500_000_000
+CLOSED_PICKS_SHOWN = 20
 RULE_NAMES = ("BREAKOUT", "PRE_MARKUP", "SCALPING_HIGH")
 _FUNDAMENTALS = ("pe_ratio", "pbv", "roe_pct", "der", "eps", "div_yield_pct", "revenue_growth_pct",
                  "profit_growth_pct", "public_float_pct")
@@ -231,6 +233,10 @@ def _financials(path: Path) -> dict | None:
     return pick if any(pick.values()) else None
 
 
+def _optional(path: Path) -> dict | None:
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
 def export(base: Path, out: Path, raw_dir: Path | None = None) -> None:
     published = base / "data" / "published"
     scan = json.loads((published / "latest_scan.json").read_text(encoding="utf-8"))
@@ -273,6 +279,14 @@ def export(base: Path, out: Path, raw_dir: Path | None = None) -> None:
     def tags(s: dict) -> list[str]:
         return [r for r in RULE_NAMES if r in (s["signal"], s.get("scalping_label"))]
 
+    published_picks = short_list(stocks, rules)
+    log = picks_log.record(base / picks_log.PATH, session, published_picks)
+    followed = [{**r, "ticker": code(r["ticker"]), "date": f"{r['date']:%Y-%m-%d}",
+                 "ended": r["ended"] and f"{r['ended']:%Y-%m-%d}"}
+                for r in picks_log.follow(log, prices, session) if r["date"] < session]
+    running = [r for r in followed if r["state"] == "open"]
+    ended = sorted((r for r in followed if r["state"] != "open"), key=lambda r: r["ended"], reverse=True)
+
     index_close = ihsg["close"].to_numpy(float)
     advancing = sum(s["change"] > 0 for s in stocks)
     declining = sum(s["change"] < 0 for s in stocks)
@@ -286,7 +300,8 @@ def export(base: Path, out: Path, raw_dir: Path | None = None) -> None:
         "backtest": backtest,
         "picks": [{**head(s), "rule": s["signal"], "score": s["quality_adjusted_score"], "levels": level(s),
                    "reasons": reasons(s), "risks": s.get("risk_flags") or ""}
-                  for s in short_list(stocks, rules)],
+                  for s in published_picks],
+        "earlier": {"running": running, "ended": ended[:CLOSED_PICKS_SHOWN], "summary": picks_log.summary(followed)},
     })
     _write(out / "stocks.json", [{**head(s), "tags": tags(s)} for s in stocks])
     for s in stocks:
@@ -304,7 +319,7 @@ def export(base: Path, out: Path, raw_dir: Path | None = None) -> None:
         })
     _write(out / "track.json", {
         "from": f"{archive['signal_date'].min():%Y-%m-%d}", "to": scan["scan_date"], "cost": COST,
-        "holds": list(HOLDS), "rules": track_summary(trades, daily),
+        "holds": list(HOLDS), "rules": track_summary(trades, daily), "ideas": _optional(published / "ideas.json"),
         "recent": [{"date": f"{r['date']:%Y-%m-%d}", "ticker": code(r["ticker"]), "rule": r["rule"],
                     **{f"r{h}": r[f"ret_{h}"] for h in HOLDS}, **{f"i{h}": r[f"ihsg_{h}"] for h in HOLDS}}
                    for r in (trades.sort_values("date", ascending=False).to_dict("records") if len(trades) else [])

@@ -19,7 +19,8 @@ GitHub Actions, 17:37 WIB (retry 05:17)
 |---|---|
 | `stock_scanner/pipeline/run_daily_scan.py` | Downloads prices, applies the rules and filters, writes the scan |
 | `stock_scanner/pipeline/performance.py` | Archives every signal and its next-day result |
-| `stock_scanner/backtest/` | Replays the same rules over five years of prices |
+| `stock_scanner/picks.py` | Remembers every published pick and follows it to its target, stop or time limit |
+| `stock_scanner/backtest/` | Replays the same rules over five years of prices; `ideas.py` tests new ones ([results](docs/IDEAS.md)) |
 | `stock_scanner/site_data.py` | Writes the JSON files the site reads |
 | `stock_scanner/alerts/whatsapp_alert.py` | Sends the daily summary |
 | `web/` | The site: Hari ini, Saham, Rekam jejak, Pergerakan |
@@ -52,7 +53,7 @@ Tests: `pytest`, `ruff check .`, `npm --prefix web test`.
 1. Create an app with WhatsApp at [developers.facebook.com](https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started). The free test number can message up to five verified numbers.
 2. Create a template named `idx_daily`, category Utility, language Indonesian:
    ```
-   Hasil pemindaian IDX {{1}}: {{2}}. Catatan: {{3}} Selengkapnya: {{4}} (bukan nasihat investasi)
+   Hasil pemindaian IDX {{1}}: {{2}}. Pilihan sebelumnya: {{3}}. Catatan: {{4}} Selengkapnya: {{5}} (bukan nasihat investasi)
    ```
 3. Create a permanent token with a [system user](https://developers.facebook.com/blog/post/2022/12/05/auth-tokens).
 4. Add the secrets `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` and `WHATSAPP_TO` (numbers like `62811…`, comma separated), and the variable `SITE_URL`.
