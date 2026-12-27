@@ -249,7 +249,7 @@ def _add_tv_indicators(df: pd.DataFrame) -> pd.DataFrame:
     # squeeze_on shift(1) di signal_engine selalu False → bug.
     try:
         sq = df["squeeze_on"].astype(bool)
-        df["squeeze_release"] = (~sq) & sq.shift(1).fillna(False)
+        df["squeeze_release"] = (~sq) & sq.shift(1, fill_value=False)
     except Exception as e:
         logger.debug(f"Squeeze release gagal: {e}")
         df["squeeze_release"] = False
