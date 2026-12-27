@@ -4,7 +4,7 @@ Detects trading sessions where a ticker moved >=10% against its previous
 close, using RAW (not split/dividend-adjusted) OHLC — adjusted prices would
 distort the single-session high/prev_close and close/prev_close ratios this
 feature is built to detect. Not wired into signal_engine.py,
-scanner_config.yaml, ml_ranker.py, or any promotion path — see
+scanner_config.yaml, or any promotion path — see
 scripts/build_daily_movers.py for the orchestrator and
 stock_scanner/db/daily_movers.py for persistence.
 """

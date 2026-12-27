@@ -8,13 +8,13 @@ Jalankan:
 Pipeline:
     load config → load tickers → incremental update → validate
     → features (OHLCV + TV indicators) → enrich news → enrich foreign
-    → enrich shareholder → signal (rules) → ML ranking (opsional)
-    → explain (opsional) → simpan output → log ringkasan
+    → enrich shareholder → signal (rules) → simpan output → log ringkasan
 """
 
 import argparse
 import json
-from datetime import date
+import os
+from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
@@ -22,14 +22,18 @@ import yaml
 from loguru import logger
 
 from stock_scanner.alerts.level_calculator import enrich_df_with_levels
-from stock_scanner.pipeline.explain_agent import explain_batch
 from stock_scanner.pipeline.feature_builder import build_features, save_features
-from stock_scanner.pipeline.fetch_yfinance import YFinanceFetcher, incremental_update
+from stock_scanner.pipeline.fetch_base import BaseFetcher
+from stock_scanner.pipeline.fetch_yfinance import (
+    YFinanceFetcher,
+    default_end_date,
+    incremental_update,
+)
 from stock_scanner.pipeline.foreign_flow import PlaceholderForeignFetcher, enrich_with_foreign
 from stock_scanner.pipeline.fundamental import enrich_with_fundamentals
-from stock_scanner.pipeline.knowledge_application import apply_knowledge_ranking
-from stock_scanner.pipeline.ml_ranker import load_ranker, score_candidates
 from stock_scanner.pipeline.news_sentiment import enrich_with_news
+from stock_scanner.pipeline.performance import run_performance
+from stock_scanner.pipeline.publisher import export_latest_dashboard_data
 from stock_scanner.pipeline.quality_filters import (
     EXCLUDED_STATUSES,
     enrich_df_with_quality_filters,
@@ -41,44 +45,42 @@ from stock_scanner.pipeline.shareholder import (
     enrich_with_shareholders,
 )
 from stock_scanner.pipeline.signal_engine import compute_signal, save_signals
+from stock_scanner.pipeline.suspension import filter_active
 from stock_scanner.pipeline.validator import validate
+from stock_scanner.utils.trading_calendar import expected_market_date, now_wib
 
 _DEFAULT_CONFIG = Path(__file__).parent.parent / "configs" / "scanner_config.yaml"
+_MIN_COVERAGE = 0.5  # share of stocks that must have a bar for the target session
 
 
-def main(config_path: Path = _DEFAULT_CONFIG, force_holiday: bool = False) -> None:
+class DataNotReady(RuntimeError):
+    """The price source has not published the target session yet. Safe to retry later."""
+
+
+def main(
+    config_path: Path = _DEFAULT_CONFIG,
+    force: bool = False,
+    now: datetime | None = None,
+    fetcher: BaseFetcher | None = None,
+) -> bool:
+    """Scan the last session that has closed. Returns False when it was already published.
+
+    The target comes from the trading calendar, not from "today", so a job that starts
+    after midnight or on a weekend still scans the right session.
+    """
     config = _load_config(config_path)
+    now = now or now_wib()
+    execution_date_str = now.strftime("%Y-%m-%d")
+    session = expected_market_date(now)
+    scan_date = session.strftime("%Y-%m-%d")
+    base_dir = Path(config.get("base_dir", "."))
 
-    # ── Trading calendar guard ───────────────────────────────────────────────
-    # Bedakan execution_date (kapan script jalan) vs scan_date/market_date
-    # (tanggal data market yang sebenarnya dipakai).
-    # scan_date akan diperbarui dari data aktual setelah feature build.
-    from stock_scanner.utils.trading_calendar import is_trading_day, last_trading_day
-
-    execution_date = date.today()
-    execution_date_str = execution_date.strftime("%Y-%m-%d")
-
-    if not is_trading_day(execution_date):
-        last_td = last_trading_day(execution_date)
-        if not force_holiday:
-            logger.info(
-                f"=== {execution_date_str} bukan hari bursa IDX "
-                f"(last trading day: {last_td}). "
-                f"Pipeline tidak dijalankan. Gunakan --force-holiday untuk override. ==="
-            )
-            return
-        logger.warning(
-            f"--force-holiday aktif: {execution_date_str} bukan hari bursa, "
-            f"pipeline tetap dijalankan. Last trading day: {last_td}."
-        )
-
-    # Tentative scan_date = execution date; akan di-override dari data aktual
-    # setelah feature build (lihat "Determine actual market_date" di bawah).
-    scan_date = execution_date_str
-    logger.info(f"=== IDX Daily Scan: execution={execution_date_str} ===")
+    if not force and _published_scan_date(base_dir) >= scan_date:
+        logger.info(f"Session {scan_date} is already published — nothing to do.")
+        return False
+    logger.info(f"=== IDX scan: session={scan_date}, started={execution_date_str} ===")
 
     # --- Paths dari config ---
-    base_dir = Path(config.get("base_dir", "."))
     raw_dir = base_dir / config.get("data_dir", "data/raw")
     features_dir = base_dir / config.get("features_dir", "data/features")
     signals_dir = base_dir / config.get("signals_dir", "data/signals")
@@ -88,7 +90,6 @@ def main(config_path: Path = _DEFAULT_CONFIG, force_holiday: bool = False) -> No
     broker_dir = base_dir / config.get("broker_dir", "data/broker")
     shareholder_dir = base_dir / config.get("shareholder_dir", "data/shareholders")
     fundamentals_dir = base_dir / config.get("fundamentals_dir", "data/fundamentals")
-    model_path = base_dir / config.get("model_path", "models/ranker.pkl")
     universe_path = base_dir / config.get("universe_path", "stock_scanner/configs/idx_universe.csv")
 
     risk_dir = base_dir / config.get("risk_dir", "data/risk")
@@ -107,21 +108,21 @@ def main(config_path: Path = _DEFAULT_CONFIG, force_holiday: bool = False) -> No
     # --- Step 1: Load ticker universe ---
     tickers = _load_universe(universe_path)
     if not tickers:
-        logger.error(f"Universe kosong atau tidak ditemukan: {universe_path}")
-        return
+        raise FileNotFoundError(f"Universe kosong atau tidak ditemukan: {universe_path}")
     logger.info(f"Universe: {len(tickers)} tickers")
 
     # --- Step 2 & 3: Incremental update + validate ---
-    fetcher = YFinanceFetcher(batch_size=config.get("batch_size", 20))
+    fetcher = fetcher or YFinanceFetcher(batch_size=config.get("batch_size", 20))
     lookback = config.get("lookback_years", 3)
     max_gap = config.get("max_gap_fill_days", 2)
+    end = default_end_date(now)
 
     all_latest_features: list[pd.DataFrame] = []
     skipped = 0
 
     for ticker in tickers:
         try:
-            df_raw = incremental_update(ticker, fetcher, raw_dir, lookback)
+            df_raw = incremental_update(ticker, fetcher, raw_dir, lookback, end=end)
             if df_raw.empty:
                 skipped += 1
                 continue
@@ -166,32 +167,23 @@ def main(config_path: Path = _DEFAULT_CONFIG, force_holiday: bool = False) -> No
 
     logger.info(f"Processing done: {len(all_latest_features)} OK, {skipped} skipped")
     if not all_latest_features:
-        logger.error("Tidak ada fitur yang berhasil dihitung. Scan dihentikan.")
-        return
+        raise DataNotReady("Tidak ada fitur yang berhasil dihitung.")
 
     feature_df = pd.concat(all_latest_features, ignore_index=True)
 
-    # ── Determine actual market_date from data ───────────────────────────────
-    # scan_date = tanggal market data yang benar-benar dipakai (bukan execution date).
-    # Setelah zero-volume strip, setiap ticker sudah punya baris dari last real
-    # trading day. Kita ambil tanggal terbaru dari feature_df sebagai scan_date.
-    if "date" in feature_df.columns:
-        market_date = pd.to_datetime(feature_df["date"]).max().date()
-        market_date_str = market_date.strftime("%Y-%m-%d")
-        if market_date_str != scan_date:
-            logger.info(
-                f"Market data date: {market_date_str} "
-                f"(execution: {execution_date_str}) — scan_date diperbarui dari data."
-            )
-        scan_date = market_date_str
+    # Most stocks must have a bar for the target session; otherwise the source is late
+    # and publishing now would present old prices as new.
+    coverage = float((pd.to_datetime(feature_df["date"]).dt.date == session).mean())
+    if coverage < _MIN_COVERAGE:
+        raise DataNotReady(f"Only {coverage:.0%} of stocks have data for {scan_date}")
+    logger.info(f"Coverage for {scan_date}: {coverage:.0%}")
 
-    is_live_scan: bool = scan_date == execution_date_str
-    if not is_live_scan:
-        logger.info(
-            f"⚠ Non-live scan: execution={execution_date_str}, "
-            f"market_data={scan_date}. "
-            f"Dashboard akan menampilkan staleness warning."
-        )
+    # A stock that did not trade this session keeps its row but can never signal.
+    trading = filter_active(feature_df, market_date=session)["ticker"]
+    idle = set(feature_df.loc[pd.to_datetime(feature_df["date"]).dt.date != session, "ticker"])
+    idle |= set(feature_df["ticker"]) - set(trading)
+    feature_df.loc[feature_df["ticker"].isin(idle), "volume"] = 0  # → AVOID in the signal engine
+    logger.info(f"Not trading this session: {len(idle)} stocks")
 
     save_features(feature_df, features_dir, scan_date)
 
@@ -253,42 +245,9 @@ def main(config_path: Path = _DEFAULT_CONFIG, force_holiday: bool = False) -> No
         f"{excluded_count} excluded, {insuff_count} insufficient_data"
     )
 
-    # --- Step 6c: Promoted challenger score (DB-driven closed loop, optional) ---
-    # Ranking-only enrichment — see docs/SELF_IMPROVING_ARCHITECTURE.md. Never
-    # touches signal classification (already fixed above in compute_signal /
-    # quality filters) and never touches SQLite (reads the committed JSON
-    # registry mirror only). No-op when no model is currently promoted.
-    signals_df = _apply_promoted_challenger_score(signals_df)
-
-    # --- Step 7: ML ranking (opsional) ---
-    model_config = _load_model_config(config_path.parent / "model_config.yaml")
-    if model_path.exists():
-        try:
-            model, _, _ = load_ranker(model_path)
-            signals_df = score_candidates(signals_df, model, model_config)
-            logger.info("ML ranking applied")
-        except Exception as e:
-            logger.warning(f"ML ranking gagal (skip): {e}")
-    else:
-        logger.info(f"Model belum ada ({model_path}) — skip ML ranking")
-
-    # --- Step 7b: Knowledge Application (opsional, ranking-only, deterministic) ---
-    # Rules First (Step 6/6b) → ML Second (Step 7) → Knowledge Third (here).
-    # Never touches signal/final_status — see stock_scanner/pipeline/knowledge_application.py.
-    signals_df = _apply_knowledge_ranking(signals_df, config)
-
-    # --- Step 8: Explain agent (opsional) ---
-    explain_cfg = config.get("explain", {})
-    if explain_cfg.get("enabled", False):
-        max_explain = explain_cfg.get("max_tickers", 10)
-        signals_df = explain_batch(
-            signals_df, model_info=model_config, config=config, max_explain=max_explain
-        )
-    else:
-        logger.info("Explain agent dinonaktifkan")
-
     # --- Step 8b: Scalping scores ---
     signals_df = enrich_df_with_scalping(signals_df)
+    signals_df.loc[signals_df["ticker"].isin(idle), "scalping_label"] = "NOT_SCALPING"
     scalp_high = (
         (signals_df.get("scalping_label") == "SCALPING_HIGH").sum()
         if "scalping_label" in signals_df.columns
@@ -318,144 +277,47 @@ def main(config_path: Path = _DEFAULT_CONFIG, force_holiday: bool = False) -> No
 
     # --- Step 9b: Pre-warm multi-period financials store for ranked candidates ---
     # so the dashboard reads committed data instead of a live yfinance call at
-    # view time (unreliable on Streamlit Cloud). Non-fatal.
+    # view time (slow and rate-limited). Non-fatal.
     _prewarm_financials(signals_df)
 
-    # --- Step 10: Publish payload untuk dashboard online (non-fatal) ---
-    _publish_dashboard_data(
-        signals_df,
-        scan_date,
-        base_dir,
+    # --- Step 10: Publish the scan. Fatal on failure: this file is the scan's output. ---
+    export_latest_dashboard_data(
+        signals_df=signals_df,
+        scan_date=scan_date,
+        output_path=base_dir / "data" / "published" / "latest_scan.json",
         execution_date=execution_date_str,
-        is_live_scan=is_live_scan,
+        is_live_scan=scan_date == execution_date_str,
     )
 
-    # --- Step 10b: Recent-OHLC bundle for dashboard charts (non-fatal) ---
-    # data/raw/ is gitignored (not deployed), so commit a compact recent-OHLC
-    # bundle the deployed dashboard can read for charts without live yfinance.
-    try:
-        from stock_scanner.pipeline.publisher import export_recent_ohlc
-        from stock_scanner.pipeline.suspension import filter_active
-
-        _pub_tickers = filter_active(signals_df)["ticker"].astype(str).tolist()
-        export_recent_ohlc(_pub_tickers, raw_dir, sessions=250)
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("OHLC bundle export skipped: {}", exc)
-
-    # --- Step 10c: IHSG (composite index) bundle for the benchmark panel ---
+    # --- Step 10b: IHSG (composite index) bundle for the benchmark panel ---
     try:
         from stock_scanner.pipeline.publisher import export_ihsg_bundle
 
-        export_ihsg_bundle(sessions=250)
+        export_ihsg_bundle(sessions=750)
     except Exception as exc:  # noqa: BLE001
         logger.warning("IHSG bundle export skipped: {}", exc)
 
-    # --- Step 11: Signal List performance tracking (non-fatal) ---
-    # Archives today's Swing/Scalping signals and evaluates any pending prior
-    # signals against this freshly-scanned session's OHLC. Writes CSV + Excel.
-    try:
-        from stock_scanner.pipeline.performance import run_performance
-
-        run_performance()
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Performance tracking skipped: {}", exc)
-
-    # --- Step 12: AI Lab automation chain (non-fatal) ---
-    # generation -> resolution -> reflection -> hypothesis + statistical
-    # validation -> knowledge base. Runs strictly after every production
-    # scoring/ranking/filtering/publishing step above has already completed —
-    # AI Lab never feeds back into today's production output. Each of the 5
-    # stages is independently isolated inside run_ai_pipeline() itself; this
-    # outer try/except is a last-resort safety net on top of that. Gated by
-    # ai_lab.enabled (scanner_config.yaml) so the whole chain can be disabled
-    # without a code revert. See docs/ADR_AI_AUTOMATION_AND_STOCK_DICTIONARY.md.
-    if config.get("ai_lab", {}).get("enabled", True):
-        try:
-            import asyncio
-
-            from stock_scanner.ai_lab.pipeline import run_ai_pipeline
-
-            ai_lab_summary = asyncio.run(run_ai_pipeline(scan_date, config))
-            logger.info(f"AI Lab automation summary: {ai_lab_summary}")
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("AI Lab automation chain skipped entirely: {}", exc)
-    else:
-        logger.info("AI Lab automation disabled via config (ai_lab.enabled: false)")
+    # --- Step 11: Archive today's signals and evaluate earlier ones ---
+    # Fatal on failure: this history is the track record.
+    run_performance()
 
     logger.info(f"=== Scan selesai: {scan_date} ===")
+    return True
 
 
-def _apply_promoted_challenger_score(df: pd.DataFrame) -> pd.DataFrame:
-    """Apply the currently-promoted 'rule_score' challenger (if any) as an
-    additional ranking signal — see docs/SELF_IMPROVING_ARCHITECTURE.md.
-
-    Reads only the committed data/published/model_registry.json (no SQLite
-    dependency in the morning scan). Purely additive: adds
-    promoted_rule_score (used as a ranking tie-breaker by _save_ranked) plus
-    audit-trail columns (promoted_model_id, promoted_model_type,
-    promoted_threshold_used, promoted_at, ranking_source) so a ranked file
-    can be traced back to the exact promotion decision that produced it,
-    months later. Never touches signal classification or hard gates.
-    Best-effort: any failure here is logged and the scan continues with
-    today's (pre-existing) behavior — a promoted-model lookup must never
-    break the daily scan.
-    """
-    from stock_scanner.db.model_lookup import get_promoted_model
-    from stock_scanner.pipeline.challenger_score import compute_rule_score
-
-    model_row = get_promoted_model("rule_score")
-    if model_row is None:
-        logger.info("No promoted rule_score challenger yet — skip")
-        return df
-
+def _published_scan_date(base_dir: Path) -> str:
+    """Session of the last published scan, or "" when there is none."""
+    path = base_dir / "data" / "published" / "latest_scan.json"
     try:
-        metrics_json = (
-            model_row.get("test_metrics_json") or model_row.get("train_metrics_json") or "{}"
-        )
-        metrics = json.loads(metrics_json)
-        thresh = metrics.get("vol_ratio_20d_threshold", 2.0)
-
-        df = df.copy()
-        df["promoted_rule_score"] = compute_rule_score(df, thresh)
-        df["promoted_model_id"] = model_row.get("model_version_id")
-        df["promoted_model_type"] = model_row.get("model_type")
-        df["promoted_threshold_used"] = thresh
-        df["promoted_at"] = model_row.get("promoted_at")
-        df["ranking_source"] = "promoted_challenger"
-        logger.info(
-            f"Promoted challenger applied: model={model_row.get('model_version_id')} "
-            f"threshold={thresh}"
-        )
-    except Exception as e:  # noqa: BLE001 — a lookup/scoring failure must never break the scan
-        logger.warning(f"Promoted challenger score failed (skip, non-fatal): {e}")
-        return df
-
-    return df
-
-
-def _apply_knowledge_ranking(df: pd.DataFrame, config: dict) -> pd.DataFrame:
-    """Apply curated AI Lab knowledge (data/published/knowledge_report.json)
-    as a bounded ranking adjustment — see stock_scanner/pipeline/
-    knowledge_application.py. Reads only the committed JSON mirror (no
-    SQLite dependency in the morning scan, same rule as the promoted
-    challenger step above). Purely additive: adds knowledge_bonus/
-    knowledge_adjusted_score/knowledge_matched_ids/knowledge_applied_rules
-    audit columns. Never touches signal classification or hard gates.
-    Best-effort: any failure here is logged and the scan continues with
-    today's (pre-existing) behavior — a knowledge lookup must never break
-    the daily scan."""
-    try:
-        return apply_knowledge_ranking(df, config=config.get("knowledge_application", {}))
-    except Exception as e:  # noqa: BLE001 — a knowledge lookup/scoring failure must never break the scan
-        logger.warning(f"Knowledge application failed (skip, non-fatal): {e}")
-        return df
+        return str(json.loads(path.read_text(encoding="utf-8")).get("scan_date", ""))
+    except (OSError, ValueError):
+        return ""
 
 
 def _prewarm_financials(signals_df: pd.DataFrame, max_tickers: int = 60) -> None:
     """Fetch + persist multi-period financials for ranked candidates.
 
-    Populates data/published/financials/{ticker}.json so the dashboard (incl.
-    Streamlit Cloud) serves committed data instead of a live yfinance call at
+    Populates data/published/financials/{ticker}.json so the site serves committed data instead of a live yfinance call at
     view time. Best-effort: failures are logged, never fatal.
     """
     try:
@@ -491,13 +353,6 @@ def _load_config(path: Path) -> dict:
         return yaml.safe_load(f) or {}
 
 
-def _load_model_config(path: Path) -> dict:
-    if not path.exists():
-        return {}
-    with open(path) as f:
-        return yaml.safe_load(f) or {}
-
-
 def _load_universe(universe_path: Path) -> list[str]:
     if not universe_path.exists():
         logger.error(f"Universe file tidak ditemukan: {universe_path}")
@@ -521,7 +376,7 @@ def _save_ranked(
     'insufficient_data' tickers are kept but sorted last within each tier.
 
     Caps are read from config['signal_caps'] (default: BREAKOUT=15, PRE_MARKUP=30, WATCH=50).
-    Sort order: signal tier → quality_adjusted_score (if present) → ml_prob → total_score.
+    Sort order: signal tier → quality_adjusted_score (if present) → total_score.
     """
     caps_cfg = (config or {}).get("signal_caps", {})
     caps = {
@@ -543,36 +398,8 @@ def _save_ranked(
         if excluded_n:
             logger.info(f"Ranked: removed {excluded_n} tickers with excluded_* status")
 
-    # Sort within each tier: knowledge_adjusted_score > quality_adjusted_score
-    # > promoted_rule_score > ml_prob > total_score. knowledge_adjusted_score
-    # (Rules First, ML Second, Knowledge Third — see
-    # stock_scanner/pipeline/knowledge_application.py) is `<whichever of the
-    # other three would otherwise be used> + knowledge_bonus`, so when no
-    # applicable knowledge exists (knowledge_bonus == 0 everywhere, or the
-    # column is entirely absent) this cascade sorts identically to before —
-    # byte-identical output is a property of the column's definition, not a
-    # separate check here. promoted_rule_score ranks ahead of ml_prob because
-    # it's validated against the exact live signal population/label —
-    # ml_prob's XGBoost track is trained on a broader, mismatched population
-    # (see docs/SELF_IMPROVING_ARCHITECTURE.md §0). Absent columns fall
-    # through unchanged.
-    sort_cols = ["signal"]
-    asc = [True]
-    if "knowledge_adjusted_score" in ranked.columns:
-        sort_cols.append("knowledge_adjusted_score")
-        asc.append(False)
-    elif "quality_adjusted_score" in ranked.columns:
-        sort_cols.append("quality_adjusted_score")
-        asc.append(False)
-    elif "promoted_rule_score" in ranked.columns:
-        sort_cols.append("promoted_rule_score")
-        asc.append(False)
-    elif "ml_prob" in ranked.columns:
-        sort_cols.append("ml_prob")
-        asc.append(False)
-    sort_cols.append("total_score")
-    asc.append(False)
-    ranked = ranked.sort_values(sort_cols, ascending=asc)
+    sort_cols = [c for c in ("quality_adjusted_score", "total_score") if c in ranked.columns]
+    ranked = ranked.sort_values(sort_cols, ascending=False)
 
     # Apply per-tier caps
     capped_frames = []
@@ -602,34 +429,6 @@ def _save_ranked(
     )
 
 
-def _publish_dashboard_data(
-    signals_df: pd.DataFrame,
-    scan_date: str,
-    base_dir: Path,
-    execution_date: str | None = None,
-    is_live_scan: bool = True,
-) -> None:
-    """Generate data/published/latest_scan.json — non-fatal wrapper.
-
-    Jika publish gagal (disk full, permission error, dll) pipeline tetap
-    dianggap berhasil. Error di-log tapi tidak di-raise.
-    """
-    try:
-        from stock_scanner.pipeline.publisher import export_latest_dashboard_data
-
-        output_path = base_dir / "data" / "published" / "latest_scan.json"
-        export_latest_dashboard_data(
-            signals_df=signals_df,
-            scan_date=scan_date,
-            ai_summary=None,  # daily_report summary akan di-attach oleh runner.py
-            output_path=output_path,
-            execution_date=execution_date,
-            is_live_scan=is_live_scan,
-        )
-    except Exception as exc:
-        logger.warning(f"Publish dashboard data gagal (non-fatal): {exc}")
-
-
 def _print_summary(df: pd.DataFrame, scan_date: str) -> None:
     dist = df["signal"].value_counts().to_dict()
     logger.info(f"--- Ringkasan {scan_date} ({len(df)} tickers) ---")
@@ -643,27 +442,17 @@ def _print_summary(df: pd.DataFrame, scan_date: str) -> None:
             if "enhanced_total_score" in row
             else ""
         )
-        prob = (
-            f" ml={row.get('ml_prob', float('nan')):.3f}"
-            if "ml_prob" in row and pd.notna(row.get("ml_prob"))
-            else ""
-        )
         logger.info(
-            f"  {row.get('ticker')} | {row.get('signal')} | score={row.get('total_score', 0):.1f}{enh}{prob}"
+            f"  {row.get('ticker')} | {row.get('signal')} | score={row.get('total_score', 0):.1f}{enh}"
         )
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="IDX Stock Scanner — daily scan")
     parser.add_argument("--config", type=Path, default=_DEFAULT_CONFIG)
-    parser.add_argument(
-        "--force-holiday",
-        action="store_true",
-        default=False,
-        help=(
-            "Jalankan pipeline meskipun hari ini adalah non-trading day IDX. "
-            "Berguna untuk backfill manual atau testing pada hari libur."
-        ),
-    )
+    parser.add_argument("--force", action="store_true", help="Rescan even if already published.")
     args = parser.parse_args()
-    main(args.config, force_holiday=args.force_holiday)
+    published = main(args.config, force=args.force)
+    if os.getenv("GITHUB_OUTPUT"):  # lets the workflow skip the remaining steps
+        with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+            f.write(f"published={str(published).lower()}\n")

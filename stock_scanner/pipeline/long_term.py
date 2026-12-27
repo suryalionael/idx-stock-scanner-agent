@@ -43,7 +43,7 @@ import pandas as pd
 from loguru import logger
 
 # Persistent store for multi-period financials so the dashboard never depends on
-# a live yfinance call at view time (unreliable on Streamlit Cloud). Lives under
+# a live yfinance call at view time (slow and rate-limited). Lives under
 # data/published/ so it is committed and served to the remote dashboard.
 _FIN_CACHE_DIR = Path(__file__).parent.parent.parent / "data" / "published" / "financials"
 _FIN_CACHE_TTL_DAYS = 14
@@ -482,7 +482,7 @@ def compare_financial_statements(ticker: str) -> dict:
         }
 
     ⚠️ This function makes network calls to yfinance (~1–3 seconds).
-    Cache the result in the calling layer (e.g. @st.cache_data in Streamlit).
+    Cache the result in the calling layer .
     """
     clean = ticker if ticker.endswith(".JK") else f"{ticker}.JK"
     code = clean.replace(".JK", "")

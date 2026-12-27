@@ -4,7 +4,7 @@ scripts/build_top_signals.py for the orchestrator.
 
 Non-production, standalone daily persistence feature — deliberately NOT the
 knowledge_base table (Learning Agent Phase 1). Not read by signal_engine.py,
-ml_ranker.py, or any promotion path. data/db/signals.db is gitignored and
+or any promotion path. data/db/signals.db is gitignored and
 rebuilt fresh on every CI runner (same rationale as
 stock_scanner/db/daily_movers.py / registry_io.py / knowledge_base.py), so
 history lives in the committed data/published/top_signals.json mirror —

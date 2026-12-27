@@ -1,0 +1,160 @@
+{
+  "from": "2022-10-28",
+  "split": "2025-05-02",
+  "to": "2026-12-23",
+  "cost": 0.004,
+  "plan_days": 20,
+  "stocks": 830,
+  "rules": {
+    "BREAKOUT": {
+      "status": "unproven",
+      "hold_days": 20,
+      "train": {
+        "trades": 823,
+        "days": 403,
+        "win_rate": 0.40826,
+        "avg_return": 0.00261,
+        "excess": 0.0077,
+        "t": 0.69689
+      },
+      "test": {
+        "trades": 1108,
+        "days": 308,
+        "win_rate": 0.38448,
+        "avg_return": -0.00549,
+        "excess": -0.01611,
+        "t": -1.3688
+      },
+      "train_excess_by_hold": {
+        "1": -0.01055,
+        "5": -0.00206,
+        "10": 0.00594,
+        "20": 0.0077
+      },
+      "plan": {
+        "trades": 1058,
+        "target_rate": 0.33932,
+        "stop_rate": 0.5586,
+        "avg_return": -0.00615
+      }
+    },
+    "PRE_MARKUP": {
+      "status": "unproven",
+      "hold_days": 20,
+      "train": {
+        "trades": 16267,
+        "days": 576,
+        "win_rate": 0.43616,
+        "avg_return": -0.00618,
+        "excess": -0.00167,
+        "t": -0.45076
+      },
+      "test": {
+        "trades": 15316,
+        "days": 378,
+        "win_rate": 0.43105,
+        "avg_return": 0.01032,
+        "excess": 0.00076,
+        "t": 0.11727
+      },
+      "train_excess_by_hold": {
+        "1": -0.005,
+        "5": -0.0035,
+        "10": -0.00344,
+        "20": -0.00167
+      },
+      "plan": {
+        "trades": 14821,
+        "target_rate": 0.47804,
+        "stop_rate": 0.46151,
+        "avg_return": -0.00582
+      }
+    },
+    "WATCH": {
+      "status": "unproven",
+      "hold_days": 20,
+      "train": {
+        "trades": 27005,
+        "days": 576,
+        "win_rate": 0.4057,
+        "avg_return": -0.00922,
+        "excess": -0.00471,
+        "t": -1.82269
+      },
+      "test": {
+        "trades": 29432,
+        "days": 378,
+        "win_rate": 0.41411,
+        "avg_return": 0.01089,
+        "excess": 0.00133,
+        "t": 0.30677
+      },
+      "train_excess_by_hold": {
+        "1": -0.00508,
+        "5": -0.00612,
+        "10": -0.00643,
+        "20": -0.00471
+      },
+      "plan": {
+        "trades": 27288,
+        "target_rate": 0.63024,
+        "stop_rate": 0.35686,
+        "avg_return": -0.00837
+      }
+    },
+    "SCALPING_HIGH": {
+      "status": "losing",
+      "hold_days": 5,
+      "train": {
+        "trades": 20657,
+        "days": 591,
+        "win_rate": 0.39338,
+        "avg_return": -0.00922,
+        "excess": -0.00775,
+        "t": -5.27007
+      },
+      "test": {
+        "trades": 23781,
+        "days": 393,
+        "win_rate": 0.37122,
+        "avg_return": -0.01007,
+        "excess": -0.00902,
+        "t": -4.81987
+      },
+      "train_excess_by_hold": {
+        "1": -0.00835,
+        "5": -0.00775,
+        "10": -0.0091,
+        "20": -0.01179
+      },
+      "plan": null
+    },
+    "SCALPING_WATCH": {
+      "status": "unproven",
+      "hold_days": 20,
+      "train": {
+        "trades": 48736,
+        "days": 576,
+        "win_rate": 0.41216,
+        "avg_return": -0.00302,
+        "excess": 0.00149,
+        "t": 0.79769
+      },
+      "test": {
+        "trades": 44231,
+        "days": 378,
+        "win_rate": 0.42524,
+        "avg_return": 0.01307,
+        "excess": 0.00351,
+        "t": 0.98451
+      },
+      "train_excess_by_hold": {
+        "1": -0.00383,
+        "5": -0.00226,
+        "10": -0.00111,
+        "20": 0.00149
+      },
+      "plan": null
+    }
+  }
+}

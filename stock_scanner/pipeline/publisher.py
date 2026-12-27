@@ -17,7 +17,6 @@ Format payload:
     "pre_markup": [ { ticker fields... }, ... ],
     "scalping":   [ { ticker fields... }, ... ],   # SCALPING_HIGH saja
     "watch":      [ { ticker fields... }, ... ],
-    "ai_summary": str | null,                      # Claude AI summary jika ada
   }
 
 Usage:
@@ -47,6 +46,7 @@ _PUBLISHED_PATH = _PUBLISHED_DIR / "latest_scan.json"
 _TICKER_COLS = [
     # Identity
     "ticker",
+    "company_name",
     "signal",
     # Composite scores
     "total_score",
@@ -83,8 +83,6 @@ _TICKER_COLS = [
     "news_sentiment_score", "news_count_3d", "news_data_status",
     # Quality filters
     "final_status", "risk_flags",
-    # ML
-    "ml_prob",
 ]
 
 # Kolom yang harus dinormalisasi agar JSON-serializable
@@ -100,7 +98,7 @@ _FLOAT_COLS = {
     "ma20", "ma50", "ma200", "macd_histogram",
     "pe_ratio", "pbv", "roe_pct", "der", "public_float_pct",
     "ebitda", "eps", "revenue_growth_pct", "profit_growth_pct", "div_yield_pct",
-    "news_sentiment_score", "ml_prob",
+    "news_sentiment_score",
 }
 
 _WIB = timezone(timedelta(hours=7))
@@ -160,7 +158,6 @@ def _filter_tier(df: pd.DataFrame, signal: str) -> list[dict]:
 def build_published_payload(
     signals_df: pd.DataFrame,
     scan_date: str,
-    ai_summary: str | None = None,
     execution_date: str | None = None,
     is_live_scan: bool = True,
 ) -> dict:
@@ -170,7 +167,6 @@ def build_published_payload(
         signals_df     : DataFrame hasil scan harian (sudah di-enrich semua step).
         scan_date      : Tanggal data market (YYYY-MM-DD) — bisa berbeda dari
                          execution_date pada hari libur bursa.
-        ai_summary     : Ringkasan teks Claude (opsional).
         execution_date : Tanggal script dijalankan (YYYY-MM-DD). Sama dengan
                          scan_date pada hari bursa normal. Berbeda saat libur.
         is_live_scan   : True jika execution_date == scan_date (hari bursa aktif).
@@ -255,11 +251,10 @@ def build_published_payload(
         "scalping":    scalp_list,
         "watch":       watch_list,
         "all_tickers": all_ticker_list,   # semua ticker — dashboard parity
-        "ai_summary":  ai_summary,
     }
 
     logger.debug(
-        "Payload built: %d breakout, %d pre_markup, %d scalping, %d watch, %d all_tickers",
+        "Payload built: {} breakout, {} pre_markup, {} scalping, {} watch, {} all_tickers",
         len(breakout_list), len(pre_markup_list), len(scalp_list), len(watch_list), len(all_ticker_list),
     )
     return payload
@@ -268,7 +263,6 @@ def build_published_payload(
 def export_latest_dashboard_data(
     signals_df: pd.DataFrame,
     scan_date: str,
-    ai_summary: str | None = None,
     output_path: Path | None = None,
     execution_date: str | None = None,
     is_live_scan: bool = True,
@@ -278,7 +272,6 @@ def export_latest_dashboard_data(
     Args:
         signals_df  : DataFrame hasil scan harian.
         scan_date   : Format YYYY-MM-DD.
-        ai_summary  : Ringkasan Claude (opsional).
         output_path : Override lokasi file (default: data/published/latest_scan.json).
 
     Returns:
@@ -291,7 +284,8 @@ def export_latest_dashboard_data(
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     payload = build_published_payload(
-        signals_df, scan_date, ai_summary,
+        signals_df,
+        scan_date,
         execution_date=execution_date,
         is_live_scan=is_live_scan,
     )
@@ -301,7 +295,7 @@ def export_latest_dashboard_data(
 
     size_kb = out_path.stat().st_size / 1024
     logger.info(
-        "Published payload written: %s (%.1f KB, breakout=%d, pre_markup=%d, scalping=%d, all=%d)",
+        "Published payload written: {} ({:.1f} KB, breakout={}, pre_markup={}, scalping={}, all={})",
         out_path.name,
         size_kb,
         len(payload["breakout"]),
@@ -309,53 +303,6 @@ def export_latest_dashboard_data(
         len(payload["scalping"]),
         len(payload.get("all_tickers", [])),
     )
-    return out_path
-
-
-# ---------------------------------------------------------------------------
-# Recent OHLCV bundle — committed so the deployed dashboard renders charts
-# without live yfinance (rate-limited on Streamlit Cloud's shared IPs).
-# ---------------------------------------------------------------------------
-
-_OHLC_BUNDLE_PATH = _PUBLISHED_DIR / "ohlc_recent.parquet"
-_OHLC_BUNDLE_COLS = ["date", "open", "high", "low", "close", "volume"]
-
-
-def export_recent_ohlc(tickers, raw_dir, out_path=None, sessions: int = 250):
-    """Bundle the last `sessions` OHLCV rows per ticker into ONE parquet
-    (long format: ticker,date,open,high,low,close,volume) at
-    data/published/ohlc_recent.parquet. The dashboard reads this on Cloud where
-    data/raw/ is gitignored/absent — so charts no longer depend on live yfinance.
-    """
-    from pathlib import Path as _P
-    raw_dir = _P(raw_dir)
-    out_path = out_path or _OHLC_BUNDLE_PATH
-    frames = []
-    for t in {str(x) for x in tickers}:
-        p = raw_dir / f"{t}.parquet"
-        if not p.exists():
-            continue
-        try:
-            df = pd.read_parquet(p)
-            keep = [c for c in _OHLC_BUNDLE_COLS if c in df.columns]
-            if "date" not in keep or "close" not in keep:
-                continue
-            df = df[keep].copy()
-            df["date"] = pd.to_datetime(df["date"]).dt.tz_localize(None).dt.normalize()
-            df = df.sort_values("date").tail(sessions)
-            df.insert(0, "ticker", t)
-            frames.append(df)
-        except Exception:  # noqa: BLE001
-            continue
-    if not frames:
-        logger.warning("export_recent_ohlc: no raw data found for %d tickers", len(tickers))
-        return None
-    bundle = pd.concat(frames, ignore_index=True)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    bundle.to_parquet(out_path, index=False)
-    logger.info("OHLC bundle written: %s (%d tickers, %d rows, %.1f KB)",
-                out_path.name, bundle["ticker"].nunique(), len(bundle),
-                out_path.stat().st_size / 1024)
     return out_path
 
 
@@ -371,9 +318,7 @@ _IHSG_BUNDLE_COLS = ["date", "open", "high", "low", "close", "volume"]
 
 def export_ihsg_bundle(out_path=None, sessions: int = 250):
     """Fetch IHSG (^JKSE) OHLCV via yfinance and bundle the last `sessions`
-    rows into data/published/ihsg_recent.parquet. Mirrors export_recent_ohlc
-    but for the single composite-index ticker (no per-stock raw cache exists
-    for ^JKSE, so this always does a live fetch — cheap, single ticker)."""
+    rows into data/published/ihsg_recent.parquet. Always a live fetch."""
     out_path = out_path or _IHSG_BUNDLE_PATH
     try:
         from stock_scanner.pipeline.fetch_yfinance import YFinanceFetcher
@@ -384,7 +329,7 @@ def export_ihsg_bundle(out_path=None, sessions: int = 250):
         logger.warning("export_ihsg_bundle: fetch failed — {}", exc)
         return None
     if df is None or df.empty:
-        logger.warning("export_ihsg_bundle: no data returned for %s", _IHSG_TICKER)
+        logger.warning("export_ihsg_bundle: no data returned for {}", _IHSG_TICKER)
         return None
     keep = [c for c in _IHSG_BUNDLE_COLS if c in df.columns]
     df = df[keep].copy()

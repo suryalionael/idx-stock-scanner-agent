@@ -135,7 +135,6 @@ def main(live: bool, ticker: str) -> int:
         print("    deliberately, since spending quota should not happen by default).")
         print("    See [2] below for whether the integration has actually been")
         print("    proven to work somewhere, regardless of THIS environment's key.")
-        print("    Streamlit Cloud's own secrets panel cannot be checked from here.")
 
     state = read_health_state()
     print(f"\n[2] Recorded call history ({_HEALTH_PATH.relative_to(repo_root)}):")

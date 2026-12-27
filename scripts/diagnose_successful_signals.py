@@ -31,7 +31,6 @@ from pathlib import Path
 repo_root = Path(__file__).parent.parent
 sys.path.insert(0, str(repo_root))
 
-import numpy as np
 import pandas as pd
 from loguru import logger
 
@@ -170,11 +169,11 @@ def _eval_day_metrics(ticker: str, eval_date: str) -> dict:
         if pd.notna(prior_high) and pd.notna(row.get("high")):
             out["breakout_20d_high"] = bool(row["high"] > prior_high)
 
-    h, l, c, o = row.get("high"), row.get("low"), row.get("close"), row.get("open")
-    if all(pd.notna(v) for v in (h, l, c, o)) and (h - l) > 0:
-        out["close_position"] = (c - l) / (h - l)
-        out["open_position"] = (o - l) / (h - l)
-        out["body_ratio"] = abs(c - o) / (h - l)
+    h, lo, c, o = row.get("high"), row.get("low"), row.get("close"), row.get("open")
+    if all(pd.notna(v) for v in (h, lo, c, o)) and (h - lo) > 0:
+        out["close_position"] = (c - lo) / (h - lo)
+        out["open_position"] = (o - lo) / (h - lo)
+        out["body_ratio"] = abs(c - o) / (h - lo)
     return out
 
 

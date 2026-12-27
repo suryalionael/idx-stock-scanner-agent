@@ -134,6 +134,8 @@ class YFinanceFundamentalProvider(BaseFundamentalProvider):
                 except (TypeError, ValueError):
                     pass
 
+        result["company_name"] = info.get("longName") or info.get("shortName")
+
         # ── Normalize percentages ──────────────────────────────────────────
 
         # roe: stored as decimal fraction (0.229 = 22.9%)
@@ -191,17 +193,17 @@ class FundamentalAggregator:
                 data = provider.fetch(ticker)
                 status = _determine_status(data)
                 logger.debug(
-                    "%s: fundamental via %s → status=%s (%d fields)",
+                    "{}: fundamental via {} → status={} ({} fields)",
                     ticker, provider.name, status, len(data),
                 )
                 return data, status, ""
             except FundamentalProviderError as exc:
                 msg = f"{provider.name}: {exc}"
-                logger.debug("%s: fundamental provider failed — %s", ticker, msg)
+                logger.debug("{}: fundamental provider failed — {}", ticker, msg)
                 errors.append(msg)
 
         combined = " | ".join(errors)
-        logger.warning("%s: all fundamental providers failed — %s", ticker, combined)
+        logger.warning("{}: all fundamental providers failed — {}", ticker, combined)
         return {}, "missing", combined
 
 
@@ -229,10 +231,12 @@ FUNDAMENTAL_COLS = [
     "revenue_growth_pct", "profit_growth_pct",
     "ebitda",               # new: EBITDA in IDR (positive = profitable operating level)
     "public_float_pct",     # new: float shares / total shares × 100
+    "company_name",
     "fundamental_status",
 ]
 
 _EMPTY_ROW = {col: float("nan") for col in FUNDAMENTAL_COLS if col != "fundamental_status"}
+_EMPTY_ROW["company_name"] = None
 _EMPTY_ROW["fundamental_status"] = "missing"
 
 
@@ -263,7 +267,7 @@ def get_fundamental_snapshot(
                 if not row.empty:
                     return row.iloc[0].to_dict()
             except Exception as exc:
-                logger.debug("%s: could not load cached fundamental — %s", ticker, exc)
+                logger.debug("{}: could not load cached fundamental — {}", ticker, exc)
 
     # ── Live fetch ─────────────────────────────────────────────────────────
     agg = aggregator or _DEFAULT_AGGREGATOR
@@ -313,10 +317,10 @@ def enrich_with_fundamentals(
             status_counts[status] = status_counts.get(status, 0) + 1
 
             if status == "missing" and error:
-                logger.debug("%s: fundamental missing — %s", ticker, error)
+                logger.debug("{}: fundamental missing — {}", ticker, error)
 
         except Exception as exc:
-            logger.error("%s: unexpected error in fundamental fetch — %s", ticker, exc)
+            logger.error("{}: unexpected error in fundamental fetch — {}", ticker, exc)
             results.append({**_EMPTY_ROW.copy(), "fundamental_status": "missing", "ticker": ticker})
             status_counts["missing"] = status_counts.get("missing", 0) + 1
 
@@ -333,7 +337,7 @@ def enrich_with_fundamentals(
     elapsed = time.monotonic() - t0
     total = len(df["ticker"].unique())
     logger.info(
-        "Fundamental enrichment done in %.1fs — ok=%d partial=%d missing=%d / %d tickers",
+        "Fundamental enrichment done in {:.1f}s — ok={} partial={} missing={} / {} tickers",
         elapsed,
         status_counts.get("ok", 0),
         status_counts.get("partial", 0),
@@ -345,6 +349,6 @@ def enrich_with_fundamentals(
         Path(fundamentals_dir).mkdir(parents=True, exist_ok=True)
         path = Path(fundamentals_dir) / f"{scan_date}.parquet"
         fund_df.to_parquet(path, index=False)
-        logger.info("Fundamental data saved → %s", path)
+        logger.info("Fundamental data saved → {}", path)
 
     return df

@@ -41,7 +41,7 @@ _SCORE_HIGH  = 6.5   # threshold for SCALPING_HIGH
 _SCORE_WATCH = 4.0   # threshold for SCALPING_WATCH
 
 # ROC5 (5-day return) above this % → momentum is extended / overheating.
-# Flagged (not auto-excluded) in dashboard + Telegram scalping outputs.
+# Flagged (not auto-excluded) in site and alert outputs.
 # Configurable at runtime via env var SCALPING_ROC5_OVERHEATED.
 import os as _os  # noqa: E402
 

@@ -17,14 +17,12 @@ Covers:
 """
 import json
 import urllib.error
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pandas as pd
 import pytest
 
 from stock_scanner.pipeline import fetch_indexalpha as ia
-
 
 # ---------------------------------------------------------------------------
 # Fixtures

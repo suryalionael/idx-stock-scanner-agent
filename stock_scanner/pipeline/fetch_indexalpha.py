@@ -136,17 +136,9 @@ def _record_health(success: bool, status_code: int | None, latency_ms: float | N
 def _get_api_key() -> str:
     key = os.environ.get("INDEX_ALPHA_API_KEY", "").strip()
     if not key:
-        # Fallback: check Streamlit secrets (Streamlit Cloud deployment)
-        try:
-            import streamlit as _st
-            key = str(_st.secrets.get("INDEX_ALPHA_API_KEY", "")).strip()
-        except Exception:
-            pass
-    if not key:
         raise EnvironmentError(
             "INDEX_ALPHA_API_KEY tidak ditemukan di environment. "
-            "Set dengan: export INDEX_ALPHA_API_KEY='your_token_here' "
-            "atau di Streamlit secrets sebagai INDEX_ALPHA_API_KEY"
+            "Set dengan: export INDEX_ALPHA_API_KEY='your_token_here'"
         )
     return key
 
@@ -294,7 +286,7 @@ def _get(path: str, params: dict, api_key: str) -> dict:
                 _record_health(success=False, status_code=401, latency_ms=latency_ms,
                                error_type="auth_error", error_detail=api_msg or None)
                 raise PermissionError(
-                    f"Index Alpha API — 401 Unauthorized. Periksa INDEX_ALPHA_API_KEY."
+                    "Index Alpha API — 401 Unauthorized. Periksa INDEX_ALPHA_API_KEY."
                     + (f" API: {api_msg}" if api_msg else "")
                 ) from exc
 
@@ -302,7 +294,7 @@ def _get(path: str, params: dict, api_key: str) -> dict:
                 _record_health(success=False, status_code=403, latency_ms=latency_ms,
                                error_type="forbidden", error_detail=api_msg or None)
                 raise PermissionError(
-                    f"Index Alpha API — 403 Forbidden. API key tidak memiliki akses."
+                    "Index Alpha API — 403 Forbidden. API key tidak memiliki akses."
                     + (f" API: {api_msg}" if api_msg else "")
                 ) from exc
 

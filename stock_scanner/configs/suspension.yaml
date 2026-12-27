@@ -1,4 +1,4 @@
-# Suspension / halt exclusion for screener, dashboard, and Telegram candidates.
+# Suspension / halt exclusion for screener, site and alert candidates.
 #
 # DATA SOURCE — be honest: there is NO real-time IDX suspension feed wired into
 # this repo (yfinance/Index Alpha do not provide suspension status). The safest

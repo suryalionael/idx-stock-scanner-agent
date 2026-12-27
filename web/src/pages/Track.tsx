@@ -1,0 +1,145 @@
+import { lazy, Suspense, useState } from 'react'
+import { useData } from '../data'
+import { date, num, pct, price, RULE } from '../format'
+import { Link } from '../router'
+import type { Hold, Rule, Today, Track as Data } from '../types'
+import { Change, Choice, Load, Verdict } from '../ui'
+
+const CurveChart = lazy(() => import('../charts').then((m) => ({ default: m.CurveChart })))
+
+const LIVE: Rule[] = ['PRE_MARKUP', 'BREAKOUT', 'SCALPING_HIGH']
+
+export function Track() {
+  return (
+    <>
+      <header className="page-head">
+        <h1>Rekam jejak</h1>
+        <p>Setiap sinyal yang pernah terbit dihitung di sini, termasuk yang rugi.</p>
+      </header>
+      <Load from={useData<Data>('track.json')}>{(d) => <Live d={d} />}</Load>
+      <Load from={useData<Today>('today.json')}>{(d) => <Test b={d.backtest} />}</Load>
+    </>
+  )
+}
+
+function Live({ d }: { d: Data }) {
+  const [rule, setRule] = useState<Rule>('PRE_MARKUP')
+  const [hold, setHold] = useState<Hold>(20)
+  const [shown, setShown] = useState(20)
+  const s = d.rules[rule]?.[hold]
+  const recent = d.recent.filter((r) => r.rule === rule)
+  const end = (values: number[]) => num(values[values.length - 1])
+  return (
+    <section>
+      <div className="filters">
+        <Choice label="Aturan" value={rule} onChange={(v) => { setRule(v); setShown(20) }} options={LIVE.map((r) => ({ value: r, label: RULE[r] }))} />
+        <Choice label="Dijual setelah" value={hold} onChange={setHold} options={d.holds.map((h) => ({ value: h, label: `${h} hari` }))} />
+      </div>
+      {s?.curve ? (
+        <>
+          <p className="lead">
+            Modal 100 sejak {date(s.curve.dates[0], 'month')} menjadi {end(s.curve.signal)}. Di IHSG, dengan waktu beli dan jual yang
+            sama, menjadi {end(s.curve.ihsg)}.
+          </p>
+          <Suspense fallback={<div className="plot" />}>
+            <CurveChart curve={s.curve} />
+          </Suspense>
+          <p className="fine">
+            Modal dibagi rata ke semua sinyal yang sedang berjalan, setelah biaya {pct(d.cost, 1, false)} per transaksi.
+          </p>
+          <dl className="facts">
+            <div><dt>Transaksi selesai</dt><dd>{price(s.closed)}</dd></div>
+            <div><dt>Masih berjalan</dt><dd>{price(s.open)}</dd></div>
+            <div><dt>Rata-rata per transaksi</dt><dd>{pct(s.avg_return)}</dd></div>
+            <div><dt>IHSG, waktu sama</dt><dd>{pct(s.avg_ihsg)}</dd></div>
+            <div><dt>Berakhir untung</dt><dd>{pct(s.win_rate, 0, false)}</dd></div>
+            <div><dt>Terbaik</dt><dd>{pct(s.best, 0)}</dd></div>
+            <div><dt>Terburuk</dt><dd>{pct(s.worst, 0)}</dd></div>
+          </dl>
+        </>
+      ) : (
+        <p className="message">Belum ada transaksi yang selesai untuk pilihan ini.</p>
+      )}
+
+      <h2>Sinyal 60 hari terakhir</h2>
+      {recent.length ? (
+        <>
+          <div className="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>Saham</th>
+                  <th className="r">Hasil {hold} hari</th>
+                  <th className="r">IHSG</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recent.slice(0, shown).map((r) => (
+                  <tr key={r.date + r.ticker}>
+                    <td>{date(r.date, 'short')}</td>
+                    <td>
+                      <Link href={`/saham/${r.ticker}`}>{r.ticker}</Link>
+                    </td>
+                    <td className="r">{r[`r${hold}`] == null ? <span className="flat">Belum ada hasil</span> : <Change v={r[`r${hold}`]} />}</td>
+                    <td className="r">{pct(r[`i${hold}`])}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {recent.length > shown && <button onClick={() => setShown(shown + 50)}>Tampilkan 50 lagi</button>}
+        </>
+      ) : (
+        <p>Aturan ini tidak memberi sinyal dalam 60 hari terakhir.</p>
+      )}
+    </section>
+  )
+}
+
+function Test({ b }: { b: Today['backtest'] }) {
+  const rows = Object.entries(b.rules) as [Rule, NonNullable<Today['backtest']['rules'][Rule]>][]
+  return (
+    <section>
+      <h2>Uji pada data lama</h2>
+      <p>
+        Aturan yang sama dijalankan pada {b.stocks} saham sejak {date(b.from, 'month')}. Lama simpan dipilih dari data sebelum{' '}
+        {date(b.split, 'month')}, lalu diuji sekali pada data sesudahnya. Angkanya adalah selisih dengan rata-rata saham likuid,
+        setelah biaya.
+      </p>
+      <div className="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Aturan</th>
+              <th>Kesimpulan</th>
+              <th className="r">Simpan</th>
+              <th className="r">Sebelum</th>
+              <th className="r">Sesudah</th>
+              <th className="r">Transaksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([name, r]) => (
+              <tr key={name}>
+                <td>{RULE[name]}</td>
+                <td>
+                  <Verdict status={r.status} />
+                </td>
+                <td className="r">{r.hold_days ? `${r.hold_days} hari` : '–'}</td>
+                <td className="r"><Change v={r.train.excess} digits={2} /></td>
+                <td className="r"><Change v={r.test.excess} digits={2} /></td>
+                <td className="r">{price(r.train.trades + r.test.trades)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="fine">
+        “Terbukti” berarti unggul di kedua masa dan kecil kemungkinannya hanya kebetulan. “Merugi” berarti kalah di kedua masa, dan
+        aturan itu tidak masuk daftar harian. Saham yang sudah keluar dari bursa tidak ada di data, jadi hasil aslinya bisa lebih
+        buruk. Saringan fundamental tidak ikut diuji.
+      </p>
+    </section>
+  )
+}

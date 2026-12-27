@@ -1,5 +1,5 @@
 """Suspension / halt exclusion — keep suspended & just-unsuspended names out of
-screener, dashboard, and Telegram candidate lists.
+screener, site, and alert candidate lists.
 
 No real-time IDX suspension feed exists here (see configs/suspension.yaml). The
 safest available signals are used:

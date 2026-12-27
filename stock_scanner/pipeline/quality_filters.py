@@ -72,7 +72,7 @@ STATUS_EXCL_REG       = "excluded_regulatory"
 STATUS_WATCH          = "watch_with_risk"
 STATUS_ELIGIBLE       = "eligible"
 
-# Statuses that should NOT appear in Telegram alerts (can be filtered)
+# Statuses that should NOT appear in alerts (can be filtered)
 EXCLUDED_STATUSES = {STATUS_EXCL_FUND, STATUS_EXCL_FLOAT, STATUS_EXCL_REG}
 
 
@@ -109,10 +109,10 @@ def load_risk_overrides(risk_dir: Path | str | None = None) -> dict[str, dict]:
             uma = str(row.get("is_uma", "false")).strip().lower() in ("true", "1", "yes")
             special = str(row.get("is_special_monitoring", "false")).strip().lower() in ("true", "1", "yes")
             result[ticker] = {"is_uma": uma, "is_special_monitoring": special}
-        logger.debug("UMA overrides loaded: %d tickers", len(result))
+        logger.debug("UMA overrides loaded: {} tickers", len(result))
         return result
     except Exception as exc:
-        logger.warning("Could not load uma_overrides.csv: %s", exc)
+        logger.warning("Could not load uma_overrides.csv: {}", exc)
         return {}
 
 
@@ -431,8 +431,8 @@ def enrich_df_with_quality_filters(
     # ── Log summary ───────────────────────────────────────────────────────
     counts = df["final_status"].value_counts().to_dict()
     logger.info(
-        "Quality filter summary: eligible=%d watch=%d excl_fund=%d excl_float=%d "
-        "excl_reg=%d insufficient=%d",
+        "Quality filter summary: eligible={} watch={} excl_fund={} excl_float={} "
+        "excl_reg={} insufficient={}",
         counts.get(STATUS_ELIGIBLE, 0),
         counts.get(STATUS_WATCH, 0),
         counts.get(STATUS_EXCL_FUND, 0),
@@ -447,7 +447,7 @@ def enrich_df_with_quality_filters(
     ]
     excluded = df[df["final_status"].isin(EXCLUDED_STATUSES)][_excl_cols].head(10)
     if not excluded.empty:
-        logger.info("Notable exclusions:\n%s", excluded.to_string(index=False))
+        logger.info("Notable exclusions:\n{}", excluded.to_string(index=False))
 
     return df
 

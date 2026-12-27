@@ -24,8 +24,8 @@ from loguru import logger
 
 from stock_scanner.pipeline.evaluator import (
     evaluate_all_files,
-    summarize_evaluations,
     score_quintile_monotonicity,
+    summarize_evaluations,
 )
 
 
@@ -117,8 +117,8 @@ def main(
             sig_grp = all_evals.groupby("signal")["realized_R"]
             for sig, grp in sig_grp:
                 w = grp[grp > 0]
-                l = grp[grp <= 0]
-                pf_sig = w.sum() / abs(l.sum()) if abs(l.sum()) > 0 else float("inf")
+                losses = grp[grp <= 0]
+                pf_sig = w.sum() / abs(losses.sum()) if abs(losses.sum()) > 0 else float("inf")
                 print(
                     f"  {sig:12s}: n={len(grp):4d} | "
                     f"WR={len(w)/len(grp)*100:5.1f}% | "
