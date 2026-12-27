@@ -78,7 +78,7 @@ signal_caps:
   watch: 50
 
 # --- Trading levels ---
-# min_rr: minimum Risk:Reward setelah tick rounding untuk trade_setup_status = "active"
+# min_rr: minimum Risk:Reward pada harga beli tertinggi; entry_high diturunkan sampai terpenuhi
 # Di bawah ini → "low_rr" (level tetap dihitung, tapi tidak di-rank aktif)
 min_rr: 1.5
 

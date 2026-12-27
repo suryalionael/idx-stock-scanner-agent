@@ -30,7 +30,7 @@ export interface RuleResult {
   hold_days: number | null
   train: Period
   test: Period
-  plan: { trades: number; target_rate: number; stop_rate: number; avg_return: number } | null
+  plan: { trades: number; fill_rate: number; target_rate: number; stop_rate: number; avg_return: number } | null
 }
 
 export interface Backtest {
@@ -50,6 +50,23 @@ export interface Pick extends Head {
   risks: string
 }
 
+export type PickState = 'open' | 'target' | 'stop' | 'time'
+
+export interface EarlierPick {
+  date: string
+  ticker: string
+  state: PickState
+  buy: number
+  stop: number
+  target: number
+  entry: number | null
+  close: number
+  days: number
+  days_max: number
+  ret: number | null
+  ended: string | null
+}
+
 export interface Today {
   session: string
   next_session: string
@@ -57,6 +74,11 @@ export interface Today {
   breadth: { up: number; down: number; flat: number }
   backtest: Backtest
   picks: Pick[]
+  earlier?: {
+    running: EarlierPick[]
+    ended: EarlierPick[]
+    summary: { closed: number; missed: number; wins: number; avg_return: number | null }
+  }
 }
 
 export interface StockLine extends Head {
@@ -96,6 +118,7 @@ export interface Track {
   cost: number
   holds: Hold[]
   rules: Partial<Record<Rule, Record<string, TrackStats>>>
+  ideas?: { split: string; min_t: number; ideas: Record<string, Omit<RuleResult, 'plan'>> } | null
   recent: ({ date: string; ticker: string; rule: Rule } & Returns & IndexReturns)[]
 }
 

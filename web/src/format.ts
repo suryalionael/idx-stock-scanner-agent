@@ -19,7 +19,8 @@ export function pct(v: number | null | undefined, digits = 1, sign = true): stri
 export function rupiah(v: number): string {
   if (v >= 1e12) return `Rp${two.format(v / 1e12)} T`
   if (v >= 1e9) return `Rp${nf({ maximumFractionDigits: 1 }).format(v / 1e9)} M`
-  return `Rp${whole.format(v / 1e6)} jt`
+  if (v >= 1e6) return `Rp${nf({ maximumFractionDigits: 1 }).format(v / 1e6)} jt`
+  return `Rp${whole.format(Math.round(v / 1000) * 1000)}`
 }
 
 export function date(iso: string, style: 'long' | 'short' | 'month' = 'long'): string {

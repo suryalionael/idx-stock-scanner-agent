@@ -1,0 +1,130 @@
+{
+  "from": "2023-01-10",
+  "split": "2025-06-10",
+  "to": "2026-12-23",
+  "cost": 0.004,
+  "min_t": 2.39,
+  "stocks": 830,
+  "ideas": {
+    "MOMENTUM_12": {
+      "status": "unproven",
+      "hold_days": 60,
+      "train": {
+        "trades": 13192,
+        "days": 505,
+        "win_rate": 0.41912,
+        "avg_return": 0.01571,
+        "excess": 0.01298,
+        "t": 0.95225
+      },
+      "test": {
+        "trades": 12831,
+        "days": 317,
+        "win_rate": 0.35243,
+        "avg_return": 0.07972,
+        "excess": 0.03784,
+        "t": 0.43406
+      }
+    },
+    "MOMENTUM_6": {
+      "status": "unproven",
+      "hold_days": 60,
+      "train": {
+        "trades": 13997,
+        "days": 505,
+        "win_rate": 0.39044,
+        "avg_return": 0.00297,
+        "excess": 0.00024,
+        "t": 0.02087
+      },
+      "test": {
+        "trades": 13062,
+        "days": 317,
+        "win_rate": 0.38991,
+        "avg_return": 0.07214,
+        "excess": 0.03025,
+        "t": 0.58545
+      }
+    },
+    "MOMENTUM_12_UPTREND": {
+      "status": "unproven",
+      "hold_days": 60,
+      "train": {
+        "trades": 7730,
+        "days": 292,
+        "win_rate": 0.41501,
+        "avg_return": 0.00347,
+        "excess": 0.00999,
+        "t": 0.81429
+      },
+      "test": {
+        "trades": 6780,
+        "days": 162,
+        "win_rate": 0.41268,
+        "avg_return": 0.21845,
+        "excess": 0.11818,
+        "t": 0.97755
+      }
+    },
+    "PRE_MARKUP_UPTREND": {
+      "status": "unproven",
+      "hold_days": 60,
+      "train": {
+        "trades": 9689,
+        "days": 292,
+        "win_rate": 0.38631,
+        "avg_return": -0.0069,
+        "excess": -0.00039,
+        "t": -0.05614
+      },
+      "test": {
+        "trades": 9264,
+        "days": 162,
+        "win_rate": 0.47884,
+        "avg_return": 0.12847,
+        "excess": 0.0282,
+        "t": 3.91295
+      }
+    },
+    "DIP_IN_LEADER": {
+      "status": "losing",
+      "hold_days": 60,
+      "train": {
+        "trades": 3313,
+        "days": 500,
+        "win_rate": 0.36734,
+        "avg_return": -0.00726,
+        "excess": -0.00917,
+        "t": -0.50034
+      },
+      "test": {
+        "trades": 5948,
+        "days": 316,
+        "win_rate": 0.33137,
+        "avg_return": 0.0419,
+        "excess": -0.00059,
+        "t": -0.01185
+      }
+    },
+    "CALM_UPTREND": {
+      "status": "unproven",
+      "hold_days": 60,
+      "train": {
+        "trades": 12359,
+        "days": 505,
+        "win_rate": 0.46614,
+        "avg_return": 0.03005,
+        "excess": 0.02733,
+        "t": 2.18438
+      },
+      "test": {
+        "trades": 13415,
+        "days": 317,
+        "win_rate": 0.49966,
+        "avg_return": 0.07634,
+        "excess": 0.03445,
+        "t": 0.96427
+      }
+    }
+  }
+}

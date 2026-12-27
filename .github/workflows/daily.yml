@@ -95,7 +95,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/performance/signals_archive.csv data/performance/signal_results.csv \
+          git add data/performance/signals_archive.csv data/performance/signal_results.csv data/performance/picks.csv \
                   data/published/backtest.json data/published/financials
           if ! git diff --cached --quiet; then
             git commit -m "data: signals $(date +%F) [skip ci]"

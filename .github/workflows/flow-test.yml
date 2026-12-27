@@ -1,0 +1,58 @@
+name: Foreign flow test
+
+# Runs only by hand: it spends requests of the Index Alpha plan behind INDEX_ALPHA_API_KEY.
+on:
+  workflow_dispatch:
+    inputs:
+      max_requests:
+        description: Most requests to spend (0 = only count what is needed)
+        default: "0"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flow-test
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -e .
+
+      - name: Restore price history
+        uses: actions/cache/restore@v4
+        with:
+          path: data/raw
+          key: prices-v2-none
+          restore-keys: prices-v2-
+          fail-on-cache-miss: true
+
+      - name: Restore earlier downloads
+        uses: actions/cache/restore@v4
+        with:
+          path: data/flow
+          key: flow-v1-${{ github.run_id }}
+          restore-keys: flow-v1-
+
+      - name: Test
+        env:
+          INDEX_ALPHA_API_KEY: ${{ secrets.INDEX_ALPHA_API_KEY }}
+          MAX_REQUESTS: ${{ inputs.max_requests }}
+        run: |
+          set -o pipefail
+          if [ "$MAX_REQUESTS" = "0" ]; then set -- --dry-run; else set -- --max-requests "$MAX_REQUESTS"; fi
+          python -m stock_scanner.backtest.flow "$@" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Save downloads
+        if: always() && inputs.max_requests != '0'
+        uses: actions/cache/save@v4
+        with:
+          path: data/flow
+          key: flow-v1-${{ github.run_id }}

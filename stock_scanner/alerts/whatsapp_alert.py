@@ -4,9 +4,10 @@
     python -m stock_scanner.alerts.whatsapp_alert --dry-run  # only print it
 
 WhatsApp only lets a business start a conversation with a pre-approved template,
-so the text lives in Meta's template manager and we fill in four values:
+so the text lives in Meta's template manager and we fill in five values:
 
-    {{1}} session date   {{2}} the picks   {{3}} the caution line   {{4}} site link
+    {{1}} session date   {{2}} the picks   {{3}} earlier picks that ended today
+    {{4}} the caution line   {{5}} site link
 
 Environment: WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_TO (comma separated),
 and optionally WHATSAPP_TEMPLATE, WHATSAPP_LANG, SITE_URL.
@@ -37,6 +38,15 @@ def _number(v: float) -> str:
     return f"{v:,.0f}".replace(",", ".")
 
 
+def _endings(today: dict) -> str:
+    said = {"target": "kena target", "stop": "kena stop", "time": "habis waktu"}
+    ended = [r for r in today["earlier"]["ended"] if r["ended"] == today["session"] and r["state"] in said]
+    parts = [f"{r['ticker']} {said[r['state']]} ({r['ret'] * 100:+.1f}%)".replace(".", ",") for r in ended[:MAX_PICKS]]
+    if len(ended) > MAX_PICKS:
+        parts.append(f"dan {len(ended) - MAX_PICKS} lainnya")
+    return "; ".join(parts) or "Tidak ada pilihan lama yang selesai hari ini"
+
+
 def build_values(today: dict, site_url: str) -> list[str]:
     year, month, day = today["session"].split("-")
     picks = today["picks"]
@@ -52,6 +62,7 @@ def build_values(today: dict, site_url: str) -> list[str]:
     return [_one_line(v) for v in (
         f"{int(day)} {_MONTHS[int(month) - 1]} {year}",
         "; ".join(parts) or "Tidak ada saham yang lolos saringan",
+        _endings(today),
         caution,
         site_url or "-",
     )]
