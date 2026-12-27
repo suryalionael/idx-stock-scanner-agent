@@ -17,7 +17,14 @@ import numpy as np
 import pandas as pd
 from loguru import logger
 
-from stock_scanner.backtest.engine import COST, MIN_TRADES, TRAIN_SHARE, add_forward_returns, replay_signals, summarize
+from stock_scanner.backtest.engine import (
+    COST,
+    MIN_TRADES,
+    TRAIN_SHARE,
+    add_forward_returns,
+    replay_signals,
+    summarize,
+)
 from stock_scanner.backtest.run import _CONFIG, _rounded, market_sessions
 from stock_scanner.pipeline.signal_engine import load_config
 

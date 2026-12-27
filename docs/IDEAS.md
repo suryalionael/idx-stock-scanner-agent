@@ -23,3 +23,23 @@ dates by t-statistic. The last 40% is then used once.
 
 **If one passes** it is tracked on new signals before it reaches the daily list. **If none passes**
 the thresholds are not tuned until one does.
+
+## Results
+
+Run once on 27 December 2026: 830 stocks, prices to 23 December 2026. Average per trade against the
+average liquid stock, after costs. Every idea did best with the 60-day holding period.
+
+| Idea | Older data | Newer data | t (newer) | Result |
+|---|---|---|---|---|
+| `MOMENTUM_12` | +1.30% | +3.78% | 0.4 | Not proven |
+| `MOMENTUM_6` | +0.02% | +3.03% | 0.6 | Not proven |
+| `MOMENTUM_12_UPTREND` | +1.00% | +11.82% | 1.0 | Not proven |
+| `PRE_MARKUP_UPTREND` | −0.04% | +2.82% | 3.9 | Not proven: no gain in the older data |
+| `DIP_IN_LEADER` | −0.92% | −0.06% | 0.0 | Lost in both |
+| `CALM_UPTREND` | +2.73% | +3.45% | 1.0 | Not proven |
+
+**None passed, so none was added to the daily list.** The large averages with a low t come from a
+few stocks that multiplied in price; most of those trades lost money (win rates of 35–41%).
+
+`CALM_UPTREND` is the most interesting: it gained a similar amount in both periods and won about
+half its trades. It still needs more new data before it can be told apart from luck.
