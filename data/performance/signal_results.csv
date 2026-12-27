@@ -12912,6 +12912,7 @@ signal_date,eval_date,strategy,ticker,signal,prev,open,close,high,pct_high,pct_c
 2026-12-11,,scalping,WIDI.JK,SCALPING_HIGH,,,,,,,,,pending
 2026-12-14,,scalping,WIDI.JK,SCALPING_HIGH,,,,,,,,,pending
 2026-12-15,,scalping,WIDI.JK,SCALPING_HIGH,,,,,,,,,pending
+2026-12-23,,scalping,SMSM.JK,SCALPING_HIGH,,,,,,,,,pending
 2026-12-23,,swing,ACES.JK,PRE_MARKUP,,,,,,,,,pending
 2026-12-23,,swing,KKGI.JK,PRE_MARKUP,,,,,,,,,pending
 2026-12-23,,swing,SMSM.JK,PRE_MARKUP,,,,,,,,,pending
@@ -12941,7 +12942,6 @@ signal_date,eval_date,strategy,ticker,signal,prev,open,close,high,pct_high,pct_c
 2026-12-23,,scalping,PTSP.JK,SCALPING_HIGH,,,,,,,,,pending
 2026-12-23,,scalping,RANC.JK,SCALPING_HIGH,,,,,,,,,pending
 2026-12-23,,scalping,RELI.JK,SCALPING_HIGH,,,,,,,,,pending
-2026-12-23,,scalping,SMSM.JK,SCALPING_HIGH,,,,,,,,,pending
 2026-12-23,,scalping,SRTG.JK,SCALPING_HIGH,,,,,,,,,pending
 2026-12-23,,scalping,TPIA.JK,SCALPING_HIGH,,,,,,,,,pending
 2026-12-23,,scalping,TRIS.JK,SCALPING_HIGH,,,,,,,,,pending
