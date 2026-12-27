@@ -18,7 +18,7 @@ Tanpa external dependency — hanya stdlib.
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
 # ---------------------------------------------------------------------------
@@ -30,6 +30,10 @@ IDX_HOLIDAYS: dict[int, frozenset[str]] = {
 
     # ── 2024 ─────────────────────────────────────────────────────────────
     2024: frozenset({
+        "2024-02-14",  # closed: no trading in price data
+        "2024-05-01",  # closed: no trading in price data
+        "2024-11-27",  # closed: no trading in price data
+        "2024-12-31",  # closed: no trading in price data
         "2024-01-01",  # Tahun Baru Masehi
         "2024-02-08",  # Tahun Baru Imlek 2575
         "2024-02-09",  # Cuti bersama Imlek
@@ -58,6 +62,10 @@ IDX_HOLIDAYS: dict[int, frozenset[str]] = {
 
     # ── 2025 ─────────────────────────────────────────────────────────────
     2025: frozenset({
+        "2025-05-30",  # closed: no trading in price data
+        "2025-06-09",  # closed: no trading in price data
+        "2025-08-18",  # closed: no trading in price data
+        "2025-12-31",  # closed: no trading in price data
         "2025-01-01",  # Tahun Baru Masehi
         "2025-01-27",  # Cuti bersama Imlek
         "2025-01-28",  # Tahun Baru Imlek 2576
@@ -85,42 +93,58 @@ IDX_HOLIDAYS: dict[int, frozenset[str]] = {
     }),
 
     # ── 2026 ─────────────────────────────────────────────────────────────
-    # Sources:
-    #   Easter 2026 = 19 April  (derived: Ascension 28-May = Easter+39d)
-    #   Good Friday = 17 April
-    #   CNY 2026    = 17 Feb (Year of the Horse)
-    #   Idul Fitri 1447 ≈ 20-21 Mar  (approx — verify with IDX announcement)
-    #   Idul Adha 1447  ≈ 27-28 May  (approx — verify with IDX announcement)
-    #   Confirmed from pipeline audit: 27-28 May had zero volume (holiday)
+    # Checked against days with real trading volume, Jan-Dec 2026.
     2026: frozenset({
+        "2026-01-16",  # closed: no trading in price data
+        "2026-02-16",  # closed: no trading in price data
+        "2026-04-03",  # closed: no trading in price data
+        "2026-05-14",  # closed: no trading in price data
+        "2026-05-15",  # closed: no trading in price data
+        "2026-08-25",  # closed: no trading in price data
+        "2026-12-24",  # closed: no trading in price data
+        "2026-12-31",  # year-end closure, as in 2024 and 2025
         "2026-01-01",  # Tahun Baru Masehi
         "2026-02-17",  # Tahun Baru Imlek 2577 (Year of the Horse)
-        "2026-02-18",  # Cuti bersama Imlek
         "2026-03-18",  # Isra Mi'raj Nabi Muhammad SAW (approx 1447 H)
         "2026-03-20",  # Idul Fitri 1447 H hari 1 (approx — re-confirm with IDX)
         "2026-03-21",  # Idul Fitri 1447 H hari 2 (approx)
         "2026-03-19",  # Cuti bersama Idul Fitri (approx)
         "2026-03-23",  # Cuti bersama Idul Fitri (approx)
         "2026-03-24",  # Cuti bersama Idul Fitri (approx)
-        "2026-04-17",  # Jumat Agung / Good Friday (Easter = 19 Apr)
         "2026-05-01",  # Hari Buruh Internasional
         "2026-05-27",  # Cuti bersama / Idul Adha (CONFIRMED from audit: zero volume)
         "2026-05-28",  # Kenaikan Isa Almasih (CONFIRMED from audit: zero volume)
         "2026-06-01",  # Hari Lahir Pancasila
         "2026-06-16",  # Tahun Baru Islam 1448 H (CONFIRMED IDX holiday; IDX traded 06-17)
         "2026-08-17",  # Hari Kemerdekaan RI
-        "2026-09-14",  # Maulid Nabi Muhammad SAW 1448 H (approx)
         "2026-12-25",  # Hari Raya Natal
         "2026-12-26",  # Cuti bersama Natal
     }),
 
-    # ── 2027 (placeholder — UPDATE before 2027) ───────────────────────────
-    # Add 2027 holidays from official IDX announcement.
+    # ── 2027 ─────────────────────────────────────────────────────────────
+    # Weekday dates from SKB 3 Menteri 2027 (setneg.go.id, 15 Sep 2026).
+    # Confirm against IDX's own announcement once it is published.
     2027: frozenset({
         "2027-01-01",  # Tahun Baru Masehi
+        "2027-01-05",  # Isra Mikraj
+        "2027-02-05",  # Cuti bersama Imlek
+        "2027-03-08",  # Nyepi
+        "2027-03-09",  # Cuti bersama Idulfitri
+        "2027-03-10",  # Idulfitri 1448 H
+        "2027-03-11",  # Idulfitri 1448 H
+        "2027-03-12",  # Cuti bersama Idulfitri
+        "2027-03-15",  # Cuti bersama Idulfitri
+        "2027-03-25",  # Cuti bersama Wafat Yesus Kristus
+        "2027-03-26",  # Wafat Yesus Kristus
+        "2027-05-06",  # Kenaikan Yesus Kristus
+        "2027-05-17",  # Iduladha 1448 H
+        "2027-05-18",  # Cuti bersama Iduladha
+        "2027-05-19",  # Cuti bersama Waisak
+        "2027-05-20",  # Waisak
+        "2027-06-01",  # Hari Lahir Pancasila
         "2027-08-17",  # Hari Kemerdekaan RI
-        "2027-12-25",  # Hari Raya Natal
-        # TODO: add full 2027 list from https://www.idx.co.id/en/news/trading-holidays/
+        "2027-12-24",  # Cuti bersama Natal
+        "2027-12-31",  # year-end closure, as in 2024 and 2025
     }),
 }
 
@@ -231,6 +255,11 @@ def previous_trading_day(d: date, max_lookback_days: int = 14) -> date:
 # IDX regular session closes ~16:00 WIB. Add a buffer for the data provider to
 # publish the daily bar before we consider "today" a completed session.
 IDX_CLOSE_HOUR_WIB = 17
+WIB = timezone(timedelta(hours=7))
+
+
+def now_wib() -> datetime:
+    return datetime.now(WIB)
 
 
 def expected_market_date(now_wib: datetime, close_hour_wib: int = IDX_CLOSE_HOUR_WIB) -> date:

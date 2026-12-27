@@ -104,6 +104,35 @@ def _signal_list(df: pd.DataFrame, strategy: str) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------------
+# Opening-price sanity
+# ---------------------------------------------------------------------------
+
+_MAX_OPEN_GAP = 0.36  # IDX caps a day's move at 35%; anything beyond is a bad price
+
+
+def clean_open(prev, open_, high, close):
+    """Return `open_`, or None when it cannot be a real opening price."""
+    if pd.isna(open_) or open_ <= 0 or pd.isna(prev) or prev <= 0:
+        return None
+    if abs(open_ / prev - 1) > _MAX_OPEN_GAP or open_ > max(high, close) * 1.001:
+        return None
+    return open_
+
+
+def repair_opens(results: pd.DataFrame) -> pd.DataFrame:
+    """Blank out impossible opens in stored results. Rows are never dropped."""
+    out = results.copy()
+    out["open"] = pd.to_numeric(
+        pd.Series(
+            [clean_open(*v) for v in out[["prev", "open", "high", "close"]].itertuples(index=False)],
+            index=out.index,
+            dtype=object,
+        )
+    )
+    return out
+
+
+# ---------------------------------------------------------------------------
 # Next-session OHLC lookup (never fabricates)
 # ---------------------------------------------------------------------------
 
@@ -147,7 +176,7 @@ def _next_session_ohlc(ticker: str, signal_date: str, raw_dir: Path) -> Optional
             return {
                 "prev_close": float(prev_close),
                 "eval_date": ev["date"].strftime("%Y-%m-%d"),
-                "open": float(o) if pd.notna(o) else None,
+                "open": clean_open(float(prev_close), o, float(h), float(c)),
                 "high": float(h),
                 "close": float(c),
             }
