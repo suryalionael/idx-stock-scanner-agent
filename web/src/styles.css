@@ -64,6 +64,7 @@ a:hover { text-decoration-color: currentColor; }
 
 button, select, input { font: inherit; color: inherit; }
 button {
+  justify-self: start;
   min-height: 2.75rem;
   padding: 0 1rem;
   border: 1px solid var(--line-strong);
