@@ -70,6 +70,33 @@ nothing. It is *useful* only if the Sharpe ratio is higher and the worst fall is
 every result here look better than it was. The comparison with the average liquid stock suffers less,
 because both sides miss the same failures. The comparison with the IHSG suffers fully.
 
+### Results
+
+Run once on 27 December 2026 with 592 stocks. Numbers are per trade against the average liquid stock, after costs.
+
+| Rule | 2010–2015 | 2016–2021 | t (all) | Result |
+|---|---|---|---|---|
+| `CALM_LIST` | +3.49% | −1.83% | 0.9 | **Not proven**: lost in the second half |
+| `CALM_UPTREND` | +2.76% | −2.64% | 0.1 | Same pattern |
+| `PRE_MARKUP` | +0.53% | +0.37% | 2.2 | Small gain in both halves |
+| `BREAKOUT` | +3.02% | +2.74% | 5.1 | Strong gain in both halves |
+
+`CALM_LIST` returned 13.6% a year against 8.2% for the IHSG without dividends, but its picks
+beat the average liquid stock by only 0.9% per trade (t 0.9), and missing failed companies flatter all of this.
+
+**Cash rule: not useful by the test above.** It cut the worst fall from −37% to −23% and the yearly return from
+13.6% to 11.0%. The ride was smoother only in 2016–2021.
+
+### Looking closer at Breakout (after the fact, so a lead and not proof)
+
+- It beat the average in 11 of 12 years from 2010 to 2021. It has not since: −0.25% per trade from October 2022, t −0.3.
+- The gain came from rare big winners. Capping every gain at 30% leaves +0.12%.
+- The published target and stop cut those winners off. On the same 2010–2021 signals the plan averaged +1.9% per
+  trade and holding for 20 sessions +4.0%. Since 2022 both lost: −0.7% and −0.4%.
+
+Breakout stays off the daily list because it has not worked for four years, not because it never did. Its signals
+are still recorded on the Track record page.
+
 ## Next: foreign flow
 
 Fixed before any flow data was downloaded.

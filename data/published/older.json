@@ -1,0 +1,182 @@
+{
+  "from": "2010-01-01",
+  "to": "2021-12-30",
+  "cost": 0.004,
+  "hold_days": 60,
+  "min_t": 2.0,
+  "stocks": 592,
+  "picks_per_list": 9.42361,
+  "liquid_per_month": {
+    "all": 142.0625,
+    "2010-2015": 115.88889,
+    "2016-2021": 168.23611
+  },
+  "calm_list": {
+    "status": "unproven",
+    "checks": {
+      "beats_average_in_both_halves": false,
+      "unlikely_luck": false,
+      "beats_index_with_dividends": true
+    },
+    "all": {
+      "lists": 141,
+      "net": 0.04157,
+      "excess": 0.00885,
+      "t": 0.87448,
+      "beat": 0.59574
+    },
+    "2010-2015": {
+      "lists": 72,
+      "net": 0.06137,
+      "excess": 0.0349,
+      "t": 2.99568,
+      "beat": 0.68056
+    },
+    "2016-2021": {
+      "lists": 69,
+      "net": 0.02091,
+      "excess": -0.01834,
+      "t": -1.25278,
+      "beat": 0.50725
+    }
+  },
+  "cash_rule": {
+    "status": "not useful"
+  },
+  "curves": {
+    "list": {
+      "all": {
+        "yearly": 0.13647,
+        "worst_fall": -0.36653,
+        "sharpe": 1.01753
+      },
+      "2010-2015": {
+        "yearly": 0.19684,
+        "worst_fall": -0.22415,
+        "sharpe": 1.29509
+      },
+      "2016-2021": {
+        "yearly": 0.07833,
+        "worst_fall": -0.36653,
+        "sharpe": 0.68541
+      }
+    },
+    "list_with_cash_rule": {
+      "all": {
+        "yearly": 0.10959,
+        "worst_fall": -0.22646,
+        "sharpe": 0.9812
+      },
+      "2010-2015": {
+        "yearly": 0.13496,
+        "worst_fall": -0.22646,
+        "sharpe": 0.99759
+      },
+      "2016-2021": {
+        "yearly": 0.08443,
+        "worst_fall": -0.16137,
+        "sharpe": 1.03534
+      }
+    },
+    "ihsg": {
+      "all": {
+        "yearly": 0.08235,
+        "worst_fall": -0.41135,
+        "sharpe": 0.54672
+      },
+      "2010-2015": {
+        "yearly": 0.10173,
+        "worst_fall": -0.25398,
+        "sharpe": 0.62086
+      },
+      "2016-2021": {
+        "yearly": 0.06303,
+        "worst_fall": -0.41135,
+        "sharpe": 0.46298
+      }
+    }
+  },
+  "rules": {
+    "CALM_UPTREND": {
+      "hold_days": 60,
+      "all": {
+        "trades": 41868,
+        "days": 2844,
+        "win_rate": 0.53212,
+        "avg_return": 0.03929,
+        "excess": 0.0014,
+        "t": 0.14341
+      },
+      "2010-2015": {
+        "trades": 18755,
+        "days": 1463,
+        "win_rate": 0.55415,
+        "avg_return": 0.05974,
+        "excess": 0.02763,
+        "t": 2.59904
+      },
+      "2016-2021": {
+        "trades": 23113,
+        "days": 1381,
+        "win_rate": 0.51426,
+        "avg_return": 0.01762,
+        "excess": -0.0264,
+        "t": -1.82782
+      }
+    },
+    "PRE_MARKUP": {
+      "hold_days": 20,
+      "all": {
+        "trades": 51216,
+        "days": 2862,
+        "win_rate": 0.49391,
+        "avg_return": 0.01613,
+        "excess": 0.00452,
+        "t": 2.19467
+      },
+      "2010-2015": {
+        "trades": 24914,
+        "days": 1456,
+        "win_rate": 0.50803,
+        "avg_return": 0.01525,
+        "excess": 0.00532,
+        "t": 1.85465
+      },
+      "2016-2021": {
+        "trades": 26302,
+        "days": 1406,
+        "win_rate": 0.48053,
+        "avg_return": 0.01705,
+        "excess": 0.00368,
+        "t": 1.24873
+      }
+    },
+    "BREAKOUT": {
+      "hold_days": 20,
+      "all": {
+        "trades": 2772,
+        "days": 1493,
+        "win_rate": 0.51118,
+        "avg_return": 0.04522,
+        "excess": 0.02871,
+        "t": 5.08019
+      },
+      "2010-2015": {
+        "trades": 1352,
+        "days": 717,
+        "win_rate": 0.55621,
+        "avg_return": 0.04489,
+        "excess": 0.03017,
+        "t": 5.04369
+      },
+      "2016-2021": {
+        "trades": 1420,
+        "days": 776,
+        "win_rate": 0.46831,
+        "avg_return": 0.04552,
+        "excess": 0.02737,
+        "t": 2.92962
+      }
+    }
+  }
+}

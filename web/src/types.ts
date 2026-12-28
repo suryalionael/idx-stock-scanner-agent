@@ -1,5 +1,6 @@
 export type Rule = 'BREAKOUT' | 'PRE_MARKUP' | 'WATCH' | 'SCALPING_HIGH' | 'SCALPING_WATCH'
 export type Status = 'proven' | 'unproven' | 'losing'
+export type Half = '2010-2015' | '2016-2021'
 export type Hold = 1 | 5 | 10 | 20
 
 export interface Levels {
@@ -118,6 +119,14 @@ export interface Track {
   cost: number
   holds: Hold[]
   rules: Partial<Record<Rule, Record<string, TrackStats>>>
+  older?: {
+    from: string
+    to: string
+    stocks: number
+    calm_list: { status: Status } & Record<Half, { excess: number }>
+    curves: Record<'list' | 'list_with_cash_rule' | 'ihsg', { all: { yearly: number; worst_fall: number } }>
+    rules: Partial<Record<Rule | 'CALM_UPTREND', { hold_days: number } & Record<Half, Period>>>
+  }
   ideas?: { split: string; min_t: number; ideas: Record<string, Omit<RuleResult, 'plan'>> } | null
   recent: ({ date: string; ticker: string; rule: Rule } & Returns & IndexReturns)[]
 }

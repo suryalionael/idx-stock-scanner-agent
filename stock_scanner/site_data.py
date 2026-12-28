@@ -32,7 +32,7 @@ MOVER_SESSIONS = 10
 MOVERS_PER_SIDE = 15
 MIN_TURNOVER = 500_000_000
 CLOSED_PICKS_SHOWN = 20
-LIST_RULES = ("PRE_MARKUP",)     # Breakout lost money even before costs, so it left the list
+LIST_RULES = ("PRE_MARKUP",)     # Breakout worked until 2021 but not since: docs/IDEAS.md
 RULE_NAMES = ("BREAKOUT", "PRE_MARKUP", "SCALPING_HIGH")
 _FUNDAMENTALS = ("pe_ratio", "pbv", "roe_pct", "der", "eps", "div_yield_pct", "revenue_growth_pct",
                  "profit_growth_pct", "public_float_pct")
@@ -319,7 +319,7 @@ def export(base: Path, out: Path, raw_dir: Path | None = None) -> None:
         })
     _write(out / "track.json", {
         "from": f"{archive['signal_date'].min():%Y-%m-%d}", "to": scan["scan_date"], "cost": COST,
-        "holds": list(HOLDS), "rules": track_summary(trades, daily), "ideas": _optional(published / "ideas.json"),
+        "holds": list(HOLDS), "rules": track_summary(trades, daily), "ideas": _optional(published / "ideas.json"), "older": _optional(published / "older.json"),
         "recent": [{"date": f"{r['date']:%Y-%m-%d}", "ticker": code(r["ticker"]), "rule": r["rule"],
                     **{f"r{h}": r[f"ret_{h}"] for h in HOLDS}, **{f"i{h}": r[f"ihsg_{h}"] for h in HOLDS}}
                    for r in (trades.sort_values("date", ascending=False).to_dict("records") if len(trades) else [])

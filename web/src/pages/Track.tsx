@@ -20,6 +20,7 @@ export function Track() {
       <Load from={track}>{(d) => <Live d={d} />}</Load>
       <Load from={useData<Today>('today.json')}>{(d) => <Test b={d.backtest} />}</Load>
       {track.data?.ideas && <Ideas d={track.data.ideas} />}
+      {track.data?.older && <Older d={track.data.older} />}
     </>
   )
 }
@@ -145,6 +146,55 @@ function Ideas({ d }: { d: NonNullable<Data['ideas']> }) {
       <p className="fine">
         Sebelum dan sesudah {date(d.split, 'month')}, selisih dengan rata-rata saham likuid setelah biaya. “Untung” adalah bagian
         transaksi yang menghasilkan laba pada masa sesudahnya. Rata-rata yang besar di sini berasal dari segelintir saham.
+      </p>
+    </section>
+  )
+}
+
+function Older({ d }: { d: NonNullable<Data['older']> }) {
+  const { list, list_with_cash_rule: cash, ihsg } = d.curves
+  const rows = [
+    { name: '10 saham paling tenang, bulanan', hold: 60, r: d.calm_list },
+    { name: 'Breakout', hold: d.rules.BREAKOUT?.hold_days, r: d.rules.BREAKOUT },
+    { name: 'Pre-markup', hold: d.rules.PRE_MARKUP?.hold_days, r: d.rules.PRE_MARKUP },
+  ]
+  return (
+    <section>
+      <h2>Uji pada 2010–2021</h2>
+      <p>
+        Tahun-tahun ini belum pernah dipakai saat aturan dibuat. Daftar saham tenang {d.calm_list.status === 'proven' ? 'lolos' : 'tidak lolos'} uji.
+        Breakout dulu unggul, terutama berkat segelintir saham yang naik tajam, tetapi keunggulan itu tidak terlihat lagi sejak 2022.
+      </p>
+      <div className="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Aturan</th>
+              <th className="r">Simpan</th>
+              <th className="r">2010–2015</th>
+              <th className="r">2016–2021</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ name, hold, r }) => r && (
+              <tr key={name}>
+                <td className="wrap">{name}</td>
+                <td className="r">{hold} hari</td>
+                <td className="r"><Change v={r['2010-2015'].excess} digits={2} /></td>
+                <td className="r"><Change v={r['2016-2021'].excess} digits={2} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Berhenti membeli saat IHSG di bawah rata-rata 200 hari memperkecil penurunan terdalam daftar tenang dari{' '}
+        {pct(list.all.worst_fall, 0)} menjadi {pct(cash.all.worst_fall, 0)}, tetapi hasil per tahun turun dari {pct(list.all.yearly, 1)}{' '}
+        menjadi {pct(cash.all.yearly, 1)}. IHSG {pct(ihsg.all.yearly, 1)} per tahun, belum termasuk dividen.
+      </p>
+      <p className="fine">
+        Selisih dengan rata-rata saham likuid setelah biaya, dari {d.stocks} saham yang masih tercatat sekarang. Perusahaan yang sudah
+        keluar dari bursa tidak ada di data, jadi hasil aslinya lebih buruk.
       </p>
     </section>
   )
