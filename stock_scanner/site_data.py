@@ -7,6 +7,7 @@
     stock/BBCA.json     chart, levels, fundamentals and past signals
     track.json          every past signal against the IHSG, losses included
     movers.json         biggest moves of the last sessions
+    monthly.json        the monthly list of 20 and how each list did
 """
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ import numpy as np
 import pandas as pd
 from loguru import logger
 
+from stock_scanner import monthly
 from stock_scanner import picks as picks_log
 from stock_scanner.backtest.engine import COST, HOLDS, add_forward_returns
 from stock_scanner.pipeline.quality_filters import EXCLUDED_STATUSES
@@ -328,6 +330,7 @@ def export(base: Path, out: Path, raw_dir: Path | None = None) -> None:
     })
     _write(out / "movers.json", {"session": scan["scan_date"], "min_turnover": MIN_TURNOVER,
                                   "days": movers(prices, session, {s["ticker"]: s["name"] for s in stocks})})
+    _write(out / "monthly.json", monthly.site(base, raw_dir or base / "data" / "raw", session, {s["ticker"]: s["name"] for s in stocks}))
     logger.info(f"Site data for {scan['scan_date']}: {len(stocks)} stocks → {out}")
 
 

@@ -1,6 +1,7 @@
 import '@fontsource-variable/plus-jakarta-sans/index.css'
 import { StrictMode, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
+import { Monthly } from './pages/Monthly'
 import { Movers } from './pages/Movers'
 import { Search, Stock } from './pages/Stocks'
 import { Today } from './pages/Today'
@@ -10,6 +11,7 @@ import './styles.css'
 
 const NAV = [
   ['/', 'Hari ini'],
+  ['/bulanan', 'Bulanan'],
   ['/saham', 'Saham'],
   ['/rekam-jejak', 'Rekam jejak'],
   ['/pergerakan', 'Pergerakan'],
@@ -21,6 +23,8 @@ function page(path: string) {
   switch (path.replace(/\/$/, '') || '/') {
     case '/':
       return { title: 'Hari ini', view: <Today /> }
+    case '/bulanan':
+      return { title: 'Daftar bulanan', view: <Monthly /> }
     case '/saham':
       return { title: 'Cari saham', view: <Search /> }
     case '/rekam-jejak':

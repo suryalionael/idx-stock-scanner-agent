@@ -13,7 +13,15 @@ import pandas as pd
 
 from stock_scanner.backtest.engine import _MAX_OPEN_GAP, COST, t_stat
 from stock_scanner.backtest.run import _rounded, market_sessions
-from stock_scanner.ranking import LIST_SIZE, add_price_signals, eligible, load_reports, month_ends, price_signals, score
+from stock_scanner.ranking import (
+    LIST_SIZE,
+    add_price_signals,
+    eligible,
+    load_reports,
+    month_ends,
+    price_signals,
+    score,
+)
 
 FROM = pd.Timestamp("2023-05-01")
 MIN_T = 2.0

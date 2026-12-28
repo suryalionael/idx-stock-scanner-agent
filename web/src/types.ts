@@ -141,6 +141,25 @@ export interface Track {
   recent: ({ date: string; ticker: string; rule: Rule } & Returns & IndexReturns)[]
 }
 
+export interface Monthly {
+  session: string
+  next: string
+  size: number
+  test: { from: string; to: string; months: number; excess: number; t: number } | null
+  list: {
+    date: string
+    recorded: string
+    started: boolean
+    of: number
+    left: string[]
+    stocks: ({ ticker: string; name: string; close: number | null; since: number | null; new: boolean } & Record<
+      'value' | 'quality' | 'growth_rank' | 'calm' | 'momentum',
+      number
+    >)[]
+  } | null
+  months: { date: string; start: string; net: number; average: number; excess: number; running: boolean }[]
+}
+
 export interface Mover extends Head {
   after: number | null
   turnover: number

@@ -42,8 +42,11 @@ def fetch(ticker: str) -> dict:
             "currency": t.info.get("financialCurrency") if annual else None, "annual": annual, "quarterly": quarterly}
 
 
-def download(tickers: list[str], store: Path, max_age: int = 0, pause: float = 1.0, get=fetch) -> list[str]:
+def download(tickers: list[str], store: Path, max_age: int = 0, refresh: int | None = None, pause: float = 1.0,
+             max_minutes: float = 20, get=fetch) -> list[str]:
     """Fetch what is missing or older than `max_age` days and return what is still to do.
+
+    At most `refresh` old files are renewed per call, oldest first, to spread the load over days.
 
     When Yahoo has had enough it answers with empty tables instead of an error. So an empty
     answer counts only if a company that certainly has reports still gets one; otherwise stop.
@@ -51,16 +54,13 @@ def download(tickers: list[str], store: Path, max_age: int = 0, pause: float = 1
     logging.getLogger("yfinance").setLevel(logging.CRITICAL)
     store.mkdir(parents=True, exist_ok=True)
 
-    def due(ticker: str) -> bool:
-        path = store / f"{ticker}.json"
-        if not path.exists():
-            return True
-        age = (date.today() - date.fromisoformat(json.loads(path.read_text())["fetched"])).days
-        return bool(max_age) and age >= max_age
-
-    todo = [t for t in tickers if due(t)]
-    failed = []
+    fetched = {t: json.loads((store / f"{t}.json").read_text())["fetched"] for t in tickers if (store / f"{t}.json").exists()}
+    old = sorted((day, t) for t, day in fetched.items() if max_age and (date.today() - date.fromisoformat(day)).days >= max_age)
+    todo = [t for t in tickers if t not in fetched] + [t for _, t in old[:refresh]]
+    failed, stop_at = [], time.monotonic() + max_minutes * 60
     for i, ticker in enumerate(todo):
+        if time.monotonic() > stop_at:
+            return failed + todo[i:]
         try:
             report = get(ticker)
             if not report["annual"] and not get(KNOWN)["annual"]:
