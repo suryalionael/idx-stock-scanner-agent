@@ -11,7 +11,6 @@ import argparse
 import json
 import logging
 import time
-from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 
@@ -19,6 +18,7 @@ import pandas as pd
 
 FIELDS = {"net_income": "Net Income", "equity": "Stockholders Equity",
           "assets": "Total Assets", "shares": "Ordinary Shares Number"}
+KNOWN = "BBCA.JK"
 
 
 def table(*frames: pd.DataFrame) -> dict[str, dict[str, float]]:
@@ -42,28 +42,36 @@ def fetch(ticker: str) -> dict:
             "currency": t.info.get("financialCurrency") if annual else None, "annual": annual, "quarterly": quarterly}
 
 
-def download(tickers: list[str], store: Path, max_age: int = 0, workers: int = 4) -> tuple[int, list[str]]:
-    """Fetch what is missing or older than `max_age` days. A failure keeps the old file."""
+def download(tickers: list[str], store: Path, max_age: int = 0, pause: float = 1.0, get=fetch) -> list[str]:
+    """Fetch what is missing or older than `max_age` days and return what is still to do.
+
+    When Yahoo has had enough it answers with empty tables instead of an error. So an empty
+    answer counts only if a company that certainly has reports still gets one; otherwise stop.
+    """
     logging.getLogger("yfinance").setLevel(logging.CRITICAL)
     store.mkdir(parents=True, exist_ok=True)
 
-    def one(ticker: str) -> str | None:
+    def due(ticker: str) -> bool:
         path = store / f"{ticker}.json"
-        if path.exists():
-            age = (date.today() - date.fromisoformat(json.loads(path.read_text())["fetched"])).days
-            if not max_age or age < max_age:
-                return None
-        for wait in (2, 15, 0):
-            try:
-                path.write_text(json.dumps(fetch(ticker)))
-                return None
-            except Exception:                  # yfinance raises many kinds, mostly rate limits
-                time.sleep(wait)
-        return ticker
+        if not path.exists():
+            return True
+        age = (date.today() - date.fromisoformat(json.loads(path.read_text())["fetched"])).days
+        return bool(max_age) and age >= max_age
 
-    with ThreadPoolExecutor(workers) as pool:
-        failed = [t for t in pool.map(one, tickers) if t]
-    return len(tickers) - len(failed), failed
+    todo = [t for t in tickers if due(t)]
+    failed = []
+    for i, ticker in enumerate(todo):
+        try:
+            report = get(ticker)
+            if not report["annual"] and not get(KNOWN)["annual"]:
+                return failed + todo[i:]
+            if report["annual"] and not report["currency"]:
+                raise ValueError("no currency")
+            (store / f"{ticker}.json").write_text(json.dumps(report))
+        except Exception:                      # yfinance raises many kinds
+            failed.append(ticker)
+        time.sleep(pause)
+    return failed
 
 
 def main() -> None:
@@ -72,8 +80,8 @@ def main() -> None:
     ap.add_argument("--store", type=Path, default=Path("data/reports_yahoo"))
     ap.add_argument("--max-age", type=int, default=0, help="refresh files older than this many days")
     a = ap.parse_args()
-    ok, failed = download(sorted(p.stem for p in a.raw.glob("*.parquet") if not p.stem.startswith("^")), a.store, a.max_age)
-    print(f"{ok} stocks ready, {len(failed)} failed: {failed[:10]}")
+    left = download(sorted(p.stem for p in a.raw.glob("*.parquet") if not p.stem.startswith("^")), a.store, a.max_age)
+    print(f"{len(left)} stocks still to do: {left[:10]}")
 
 
 if __name__ == "__main__":
