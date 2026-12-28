@@ -97,9 +97,9 @@ beat the average liquid stock by only 0.9% per trade (t 0.9), and missing failed
 Breakout stays off the daily list because it has not worked for four years, not because it never did. Its signals
 are still recorded on the Track record page.
 
-## Next: foreign flow
+## Foreign flow
 
-Fixed before any flow data was downloaded.
+The rule and the bar were fixed before any flow data was downloaded and have not changed since.
 
 | Idea | Rule |
 |---|---|
@@ -108,8 +108,21 @@ Fixed before any flow data was downloaded.
 **Bar.** Beats the average of the same 200 stocks after 0.4% costs with t ≥ 2.0, over at least 12
 periods. Nothing is tuned, so all periods are used at once.
 
-**Data.** Index Alpha's `foreign-flow` endpoint gives one total per stock per date range and goes back to
-January 2025. The IDX website has this data too but refuses automated requests, so it is not used.
-Run it from the *Foreign flow test* workflow. Raw downloads are not published.
+**Data.** [Dataset-Saham-IDX](https://github.com/wildangunawan/Dataset-Saham-IDX) by wildangunawan, commit
+`bc0ac77`, accessed 27 December 2026: 958 stocks, 29 July 2019 to 21 February 2025. The data belongs to PT Bursa
+Efek Indonesia (https://idx.co.id) and the dataset is CC BY-NC 4.0, so it is used for this non-commercial test only
+and only the summary is published. It replaces the paid Index Alpha data planned at first, which starts in 2025.
+
+**Settled after checking the files for gaps, before computing any return:**
+
+- Opening prices are missing on about 70% of stock-days, so a trade buys at the next session's average price
+  instead of its open.
+- Daily moves use the dataset's previous close, which is restated for splits. Dividends are not included.
+- Net buying is shares bought minus shares sold by foreigners, times that day's average price, on the regular market.
+
+**Also reported, not deciding.** Each half of the period, the 20% with the most foreign selling, and the average
+over all 20 possible start days.
+
+**Known flaw.** Only three files end early, so most companies that left the exchange are missing.
 
 **If it passes,** daily flow data is worth paying for. **If not,** it is left out.
