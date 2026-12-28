@@ -32,6 +32,7 @@ MOVER_SESSIONS = 10
 MOVERS_PER_SIDE = 15
 MIN_TURNOVER = 500_000_000
 CLOSED_PICKS_SHOWN = 20
+LIST_RULES = ("PRE_MARKUP",)     # Breakout lost money even before costs, so it left the list
 RULE_NAMES = ("BREAKOUT", "PRE_MARKUP", "SCALPING_HIGH")
 _FUNDAMENTALS = ("pe_ratio", "pbv", "roe_pct", "der", "eps", "div_yield_pct", "revenue_growth_pct",
                  "profit_growth_pct", "public_float_pct")
@@ -78,13 +79,12 @@ def short_list(stocks: list[dict], rules: dict) -> list[dict]:
     """Best swing setups. Rules that lost in the backtest are left out."""
     picks = [
         s for s in stocks
-        if s["signal"] in ("BREAKOUT", "PRE_MARKUP")
+        if s["signal"] in LIST_RULES
         and rules.get(s["signal"], {}).get("status") != "losing"
         and s.get("final_status") not in EXCLUDED_STATUSES
         and s.get("trade_setup_status") == "active"
     ]
-    proven = {r for r, v in rules.items() if v.get("status") == "proven"}
-    picks.sort(key=lambda s: (s["signal"] not in proven, -(s.get("quality_adjusted_score") or 0)))
+    picks.sort(key=lambda s: -(s.get("quality_adjusted_score") or 0))
     return picks[:MAX_PICKS]
 
 

@@ -34,7 +34,7 @@ function Live({ d }: { d: Data }) {
   return (
     <section>
       <div className="filters">
-        <Choice label="Aturan" value={rule} onChange={(v) => { setRule(v); setShown(20) }} options={LIVE.map((r) => ({ value: r, label: RULE[r] }))} />
+        <Choice label="Aturan" value={rule} onChange={(v) => { setRule(v); setShown(20) }} options={LIVE.map((r) => ({ value: r, label: r === 'BREAKOUT' ? 'Breakout (dihentikan)' : RULE[r] }))} />
         <Choice label="Dijual setelah" value={hold} onChange={setHold} options={d.holds.map((h) => ({ value: h, label: `${h} hari` }))} />
       </div>
       {s?.curve ? (
