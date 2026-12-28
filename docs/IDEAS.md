@@ -180,6 +180,23 @@ few to test.
 shown marked as unproven, and its picks are recorded from the first day so new months can settle it. If it was behind, it is
 not shown. Nothing is tuned.
 
+### Results
+
+Run once on 27 December 2026: 42 months from May 2023 to October 2026, about 275 eligible stocks a month. Per month
+against the average eligible stock, after costs.
+
+| List | All | First half | Second half | t (all) |
+|---|---|---|---|---|
+| `RANKING` | +0.06% | −0.01% | +0.13% | 0.1 |
+| Value alone | −0.30% | −0.67% | +0.06% | −0.5 |
+| Quality alone | +0.15% | +0.57% | −0.28% | 0.2 |
+| Growth alone | −0.40% | −0.21% | −0.58% | −0.7 |
+| With calm and momentum added | +0.56% | +0.61% | +0.50% | 0.7 |
+
+**Not proven, and close to zero.** The list returned 12.2% a year against 10.4% for the average eligible stock, but that gap is
+noise. With 42 months an advantage had to be around 1.5% a month to pass, so this cannot rule out a small one either.
+The version with price signals did best, but those two were chosen knowing these years, so it counts as a lead only.
+
 ## Earnings surprises, recorded from now on
 
 Written on 28 December 2026, before the first fresh report. Old quarters with publication dates are not available for

@@ -1,0 +1,105 @@
+{
+  "status": "unproven",
+  "from": "2023-05-31",
+  "to": "2026-10-30",
+  "split": "2025-02-28",
+  "cost": 0.004,
+  "min_t": 2.0,
+  "size": 20,
+  "pool": 275.42857,
+  "months": 42,
+  "excess": 0.00059,
+  "t": 0.07741,
+  "beat": 0.52381,
+  "first_half": {
+    "months": 21,
+    "excess": -0.00011,
+    "t": -0.00942,
+    "beat": 0.47619
+  },
+  "second_half": {
+    "months": 21,
+    "excess": 0.0013,
+    "t": 0.12283,
+    "beat": 0.57143
+  },
+  "won": 0.49768,
+  "replaced": 0.17959,
+  "yearly": 0.12219,
+  "yearly_pool": 0.10377,
+  "worst_month": -0.13182,
+  "parts": {
+    "value": {
+      "months": 42,
+      "excess": -0.00303,
+      "t": -0.48491,
+      "beat": 0.45238,
+      "first_half": {
+        "months": 21,
+        "excess": -0.00669,
+        "t": -0.82258,
+        "beat": 0.38095
+      },
+      "second_half": {
+        "months": 21,
+        "excess": 0.00064,
+        "t": 0.06527,
+        "beat": 0.52381
+      }
+    },
+    "quality": {
+      "months": 42,
+      "excess": 0.00146,
+      "t": 0.21816,
+      "beat": 0.57143,
+      "first_half": {
+        "months": 21,
+        "excess": 0.0057,
+        "t": 0.5263,
+        "beat": 0.66667
+      },
+      "second_half": {
+        "months": 21,
+        "excess": -0.00278,
+        "t": -0.33047,
+        "beat": 0.47619
+      }
+    },
+    "growth": {
+      "months": 42,
+      "excess": -0.00395,
+      "t": -0.71884,
+      "beat": 0.35714,
+      "first_half": {
+        "months": 21,
+        "excess": -0.00212,
+        "t": -0.67467,
+        "beat": 0.47619
+      },
+      "second_half": {
+        "months": 21,
+        "excess": -0.00579,
+        "t": -0.56583,
+        "beat": 0.2381
+      }
+    }
+  },
+  "with_price_signals": {
+    "months": 42,
+    "excess": 0.00557,
+    "t": 0.72012,
+    "beat": 0.52381,
+    "first_half": {
+      "months": 21,
+      "excess": 0.00612,
+      "t": 0.7917,
+      "beat": 0.52381
+    },
+    "second_half": {
+      "months": 21,
+      "excess": 0.00501,
+      "t": 0.36889,
+      "beat": 0.52381
+    }
+  }
+}
