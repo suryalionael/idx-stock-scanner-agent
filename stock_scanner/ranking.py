@@ -1,4 +1,4 @@
-"""One monthly score per stock from three weak signals: cheap, profitable, growing earnings.
+"""One monthly score per stock from weak signals: cheap, profitable, growing, and optionally calm and rising.
 
 The rule is fixed in docs/IDEAS.md. The backtest and the published list both use `score`,
 so what is shown is exactly what was tested.
@@ -16,6 +16,7 @@ MIN_TURNOVER = 500_000_000
 MIN_MOVING_DAYS = 30               # of the last 60; a frozen price is not a price
 WAIT = pd.DateOffset(months=4)     # annual reports are due after three; no publication dates here
 STALE = pd.DateOffset(months=20)
+PARTS = ("value", "quality", "growth_rank", "calm", "momentum")
 
 
 def load_reports(store: Path) -> pd.DataFrame:
@@ -64,4 +65,18 @@ def score(day: pd.Timestamp, price: pd.Series, ok: pd.Series, reports: pd.DataFr
     df["quality"] = rank[["roe", "roa"]].mean(axis=1)
     df["growth_rank"] = rank["growth"].fillna(0.5)          # no earlier year: neither good nor bad
     df["score"] = (df["value"] + df["quality"] + df["growth_rank"]) / 3
+    return df.sort_values(["score", "worth"], ascending=False)
+
+
+def price_signals(close: pd.DataFrame) -> dict[str, pd.DataFrame]:
+    """`close` includes dividends. Calm is low volatility; momentum leaves out the latest month."""
+    close = close.ffill()
+    return {"calm": -close.pct_change(fill_method=None).rolling(60).std(),
+            "momentum": close.shift(21) / close.shift(252) - 1}
+
+
+def add_price_signals(scored: pd.DataFrame, day: pd.Timestamp, signals: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """The five-part score: `score` becomes the average of PARTS."""
+    df = scored.assign(**{k: v.loc[day].reindex(scored.index).rank(pct=True).fillna(0.5) for k, v in signals.items()})
+    df["score"] = df[list(PARTS)].mean(axis=1)
     return df.sort_values(["score", "worth"], ascending=False)

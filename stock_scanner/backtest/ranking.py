@@ -13,7 +13,7 @@ import pandas as pd
 
 from stock_scanner.backtest.engine import _MAX_OPEN_GAP, COST, t_stat
 from stock_scanner.backtest.run import _rounded, market_sessions
-from stock_scanner.ranking import LIST_SIZE, eligible, load_reports, month_ends, score
+from stock_scanner.ranking import LIST_SIZE, add_price_signals, eligible, load_reports, month_ends, price_signals, score
 
 FROM = pd.Timestamp("2023-05-01")
 MIN_T = 2.0
@@ -84,18 +84,12 @@ def run(p: dict, real_close: pd.DataFrame, rupiah: pd.Series, reports: pd.DataFr
     ends = month_ends(days)
     ends = ends[ends >= FROM]
     returns = monthly_returns(p, ends)
-    day_move = p["close"].ffill().pct_change(fill_method=None)
-    extra = {"calm": -day_move.rolling(60).std(),
-             "momentum": (p["close"].ffill().shift(21) / p["close"].ffill().shift(252) - 1)}
+    signals = price_signals(p["close"])
     scored = {d: score(d, real.loc[d], ok.loc[d], reports, float(rupiah[:d].iloc[-1])) for d in returns.index}
     pool = {d: list(s.index) for d, s in scored.items()}
 
     def top(key) -> dict:
         return {d: list(key(d, s).sort_values(ascending=False).index[:LIST_SIZE]) for d, s in scored.items()}
-
-    def mixed(d, s):
-        more = [extra[k].loc[d].reindex(s.index).rank(pct=True).fillna(0.5) for k in extra]
-        return s["value"] + s["quality"] + s["growth_rank"] + more[0] + more[1]
 
     main = follow(top(lambda d, s: s["score"]), returns, pool)
     main_summary = summary(main)
@@ -108,7 +102,7 @@ def run(p: dict, real_close: pd.DataFrame, rupiah: pd.Series, reports: pd.DataFr
            "parts": {"value": summary(follow(top(lambda d, s: s["value"]), returns, pool)),
                      "quality": summary(follow(top(lambda d, s: s["quality"]), returns, pool)),
                      "growth": summary(follow(top(lambda d, s: s["growth_rank"]), returns, pool))},
-           "with_price_signals": summary(follow(top(mixed), returns, pool))}
+           "with_price_signals": summary(follow(top(lambda d, s: add_price_signals(s, d, signals)["score"]), returns, pool))}
     return out
 
 

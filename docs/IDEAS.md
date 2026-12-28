@@ -197,6 +197,23 @@ against the average eligible stock, after costs.
 noise. With 42 months an advantage had to be around 1.5% a month to pass, so this cannot rule out a small one either.
 The version with price signals did best, but those two were chosen knowing these years, so it counts as a lead only.
 
+## Monthly list, tracked from January 2027
+
+Written on 28 December 2026, before the first list. No rule has passed a test, so this one is published as unproven and
+settled by months that have not happened yet.
+
+**`MONTHLY_20`.** `RANKING` with the two price signals: the average of five percentile ranks among eligible stocks, namely value,
+quality, growth, calm (low volatility over 60 sessions) and momentum (return from 12 months ago to 1 month ago). Without enough history a
+price signal counts as 0.5. The best 20 are listed after the last session of each month, bought at the next open in equal parts
+and held until the list changes. Costs of 0.4% are paid on the share replaced.
+
+**What is recorded.** Every eligible stock with its rank and five parts, in `data/performance/monthly.csv`, once. Lists are never
+rewritten. If a list comes late, its result starts at the open after it was recorded, not earlier. A list waits until reports are in for
+95% of the eligible stocks.
+
+**Bar.** Judged once, after 36 finished months: ahead of the average eligible stock in both halves, t ≥ 2.0. The page shows no
+buy, stop or target price, because none was tested. The rule is not changed on the way; a new rule starts a new count.
+
 ## Earnings surprises, recorded from now on
 
 Written on 28 December 2026, before the first fresh report. Old quarters with publication dates are not available for
