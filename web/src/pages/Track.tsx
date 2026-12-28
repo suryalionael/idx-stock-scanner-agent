@@ -21,6 +21,7 @@ export function Track() {
       <Load from={useData<Today>('today.json')}>{(d) => <Test b={d.backtest} />}</Load>
       {track.data?.ideas && <Ideas d={track.data.ideas} />}
       {track.data?.older && <Older d={track.data.older} />}
+      {track.data?.flow && <Flow d={track.data.flow} />}
     </>
   )
 }
@@ -195,6 +196,25 @@ function Older({ d }: { d: NonNullable<Data['older']> }) {
       <p className="fine">
         Selisih dengan rata-rata saham likuid setelah biaya, dari {d.stocks} saham yang masih tercatat sekarang. Perusahaan yang sudah
         keluar dari bursa tidak ada di data, jadi hasil aslinya lebih buruk.
+      </p>
+    </section>
+  )
+}
+
+function Flow({ d }: { d: NonNullable<Data['flow']> }) {
+  return (
+    <section>
+      <h2>Uji arus dana asing</h2>
+      <p>
+        Membeli saham yang paling banyak dibeli asing {d.status === 'proven' ? 'lolos' : 'tidak lolos'} uji. Dalam 20 hari bursa
+        berikutnya selisihnya <Change v={d.excess} digits={2} /> per transaksi. Saham yang paling banyak dijual asing:{' '}
+        <Change v={d.most_sold.excess} digits={2} />.
+        {d.status !== 'proven' && ' Selisih sekecil ini tidak bisa dibedakan dari kebetulan.'}
+      </p>
+      <p className="fine">
+        Selisih dengan rata-rata {d.universe} saham teramai setelah biaya, {d.periods} periode dari {date(d.from, 'month')} sampai{' '}
+        {date(d.to, 'month')}. Sumber: {d.source.owner}, melalui <a href={d.source.url}>{d.source.name}</a> oleh{' '}
+        {d.source.author} ({d.source.license}), diakses {date(d.source.accessed, 'short')}.
       </p>
     </section>
   )

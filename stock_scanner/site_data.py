@@ -320,6 +320,7 @@ def export(base: Path, out: Path, raw_dir: Path | None = None) -> None:
     _write(out / "track.json", {
         "from": f"{archive['signal_date'].min():%Y-%m-%d}", "to": scan["scan_date"], "cost": COST,
         "holds": list(HOLDS), "rules": track_summary(trades, daily), "ideas": _optional(published / "ideas.json"), "older": _optional(published / "older.json"),
+        "flow": _optional(published / "flow.json"),
         "recent": [{"date": f"{r['date']:%Y-%m-%d}", "ticker": code(r["ticker"]), "rule": r["rule"],
                     **{f"r{h}": r[f"ret_{h}"] for h in HOLDS}, **{f"i{h}": r[f"ihsg_{h}"] for h in HOLDS}}
                    for r in (trades.sort_values("date", ascending=False).to_dict("records") if len(trades) else [])

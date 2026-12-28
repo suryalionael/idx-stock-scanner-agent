@@ -1,0 +1,57 @@
+{
+  "from": "2019-08-23",
+  "to": "2024-12-27",
+  "split": "2022-05-09",
+  "cost": 0.004,
+  "hold_days": 20,
+  "universe": 200,
+  "top_share": 0.2,
+  "min_t": 2.0,
+  "status": "unproven",
+  "periods": 66,
+  "trades": 2636,
+  "excess": 0.00263,
+  "t": 0.68349,
+  "win_rate": 0.4412,
+  "beat_market": 0.48485,
+  "first_half": {
+    "status": "unproven",
+    "periods": 33,
+    "trades": 1319,
+    "excess": -0.00035,
+    "t": -0.05766,
+    "win_rate": 0.43973,
+    "beat_market": 0.45455
+  },
+  "second_half": {
+    "status": "unproven",
+    "periods": 33,
+    "trades": 1317,
+    "excess": 0.0056,
+    "t": 1.197,
+    "win_rate": 0.44267,
+    "beat_market": 0.51515
+  },
+  "most_sold": {
+    "status": "unproven",
+    "periods": 66,
+    "trades": 2636,
+    "excess": 0.00218,
+    "t": 0.70728,
+    "win_rate": 0.42527,
+    "beat_market": 0.48485
+  },
+  "start_days": {
+    "mean": 0.00205,
+    "positive": 20,
+    "tried": 20
+  },
+  "source": {
+    "owner": "PT Bursa Efek Indonesia",
+    "name": "Dataset-Saham-IDX",
+  "author": "wildangunawan",
+    "url": "https://github.com/wildangunawan/Dataset-Saham-IDX",
+    "license": "CC BY-NC 4.0",
+    "accessed": "2026-12-27"
+  }
+}

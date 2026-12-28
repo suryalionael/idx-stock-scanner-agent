@@ -127,6 +127,16 @@ export interface Track {
     curves: Record<'list' | 'list_with_cash_rule' | 'ihsg', { all: { yearly: number; worst_fall: number } }>
     rules: Partial<Record<Rule | 'CALM_UPTREND', { hold_days: number } & Record<Half, Period>>>
   }
+  flow?: {
+    from: string
+    to: string
+    status: Status
+    periods: number
+    universe: number
+    excess: number
+    most_sold: { excess: number }
+    source: { owner: string; name: string; author: string; url: string; license: string; accessed: string }
+  } | null
   ideas?: { split: string; min_t: number; ideas: Record<string, Omit<RuleResult, 'plan'>> } | null
   recent: ({ date: string; ticker: string; rule: Rule } & Returns & IndexReturns)[]
 }

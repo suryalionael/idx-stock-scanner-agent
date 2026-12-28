@@ -82,7 +82,7 @@ def main() -> None:
     with ProcessPoolExecutor(4) as pool:
         every = pd.concat(pool.map(read_stock, sorted(a.dataset.glob("*.csv")), chunksize=16), ignore_index=True)
     result = _rounded(run(every))
-    result["source"] = {"owner": "PT Bursa Efek Indonesia", "name": "Dataset-Saham-IDX by wildangunawan",
+    result["source"] = {"owner": "PT Bursa Efek Indonesia", "name": "Dataset-Saham-IDX", "author": "wildangunawan",
                         "url": "https://github.com/wildangunawan/Dataset-Saham-IDX", "license": "CC BY-NC 4.0",
                         "accessed": a.accessed}
     a.out.write_text(json.dumps(result, indent=2) + "\n")

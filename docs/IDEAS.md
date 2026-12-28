@@ -126,3 +126,20 @@ over all 20 possible start days.
 **Known flaw.** Only three files end early, so most companies that left the exchange are missing.
 
 **If it passes,** daily flow data is worth paying for. **If not,** it is left out.
+
+### Results
+
+Run once on 27 December 2026: 66 periods from August 2019 to December 2024, 2,636 trades. Average per trade against the
+same 200 stocks, after costs.
+
+| Group | All | To April 2022 | From May 2022 | t (all) |
+|---|---|---|---|---|
+| Most foreign buying | +0.26% | −0.04% | +0.56% | 0.7 |
+| Most foreign selling | +0.22% | | | 0.7 |
+
+**Not proven.** It beat the average in 48% of periods. The stocks foreigners sold most did as well as the ones they
+bought most, so the direction of foreign flow told us almost nothing over the next 20 sessions. The other start days
+agree: +0.21% on average. All 20 were positive, but they share the same months and are not 20 separate confirmations.
+
+Foreign flow is left out, and daily flow data is not worth paying for on this evidence. This covers one rule and one
+holding period; it does not show that foreign flow is useless in every form.
