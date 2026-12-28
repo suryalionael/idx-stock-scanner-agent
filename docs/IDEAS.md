@@ -44,6 +44,32 @@ few stocks that multiplied in price; most of those trades lost money (win rates 
 `CALM_UPTREND` is the most interesting: it gained a similar amount in both periods and won about
 half its trades. It still needs more new data before it can be told apart from luck.
 
+## Test on 2010–2021
+
+Written before any result from these years was seen. Every earlier test here used prices from 2022 on,
+so these years are new to all rules. The test is run once and nothing is tuned afterwards.
+
+**`CALM_LIST` (decides).** On the last session of each month, take stocks whose median daily turnover over
+20 sessions is at least Rp500 million and whose price moved on at least 30 of the last 60 sessions. Keep the
+20% least volatile over 60 sessions, then those above their 200-day average, then the 10 calmest. Buy at the
+next open, hold 60 sessions, pay 0.4%.
+
+It is *proven* only if all three hold:
+
+1. it beats the average liquid stock in both 2010–2015 and 2016–2021;
+2. t ≥ 2.0 over all months;
+3. following it returns more per year than the IHSG plus 2% for dividends.
+
+**Cash rule.** Same list, but no new picks when the IHSG closes the month below its 200-day average. Cash earns
+nothing. It is *useful* only if the Sharpe ratio is higher and the worst fall is smaller in both halves.
+
+**Also reported, not deciding.** `CALM_UPTREND` as first tested (daily, 60 sessions), and the live
+`PRE_MARKUP` and `BREAKOUT` rules at the 20 sessions the backtest chose for them.
+
+**Known flaw.** Yahoo only has stocks that are still listed. Companies that failed are missing, which makes
+every result here look better than it was. The comparison with the average liquid stock suffers less,
+because both sides miss the same failures. The comparison with the IHSG suffers fully.
+
 ## Next: foreign flow
 
 Fixed before any flow data was downloaded.
