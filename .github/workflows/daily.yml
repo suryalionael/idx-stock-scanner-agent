@@ -84,6 +84,28 @@ jobs:
         timeout-minutes: 20
         run: python -m stock_scanner.earnings
 
+      - name: Restore company reports
+        uses: actions/cache/restore@v4
+        with:
+          path: data/reports_yahoo
+          key: reports-v1-${{ github.run_id }}
+          restore-keys: reports-v1-
+
+      # Refreshes a few company reports a day, and makes the list on the last session of the month.
+      - name: Monthly list
+        if: steps.scan.outputs.published == 'true'
+        continue-on-error: true
+        timeout-minutes: 30
+        run: python -m stock_scanner.monthly
+
+      - name: Save company reports
+        if: always() && steps.scan.outputs.published == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: data/reports_yahoo
+          key: reports-v1-${{ github.run_id }}
+
       - name: Weekly backtest
         if: steps.scan.outputs.published == 'true'
         run: |
@@ -103,7 +125,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/performance/signals_archive.csv data/performance/signal_results.csv data/performance/picks.csv \
-                  data/performance/earnings.csv \
+                  data/performance/earnings.csv data/performance/monthly.csv \
                   data/published/backtest.json data/published/financials
           if ! git diff --cached --quiet; then
             git commit -m "data: signals $(date +%F) [skip ci]"

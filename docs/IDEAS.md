@@ -144,6 +144,76 @@ agree: +0.21% on average. All 20 were positive, but they share the same months a
 Foreign flow is left out, and daily flow data is not worth paying for on this evidence. This covers one rule and one
 holding period; it does not show that foreign flow is useless in every form.
 
+## Combined ranking
+
+Written before any result was seen. It differs from everything above: it uses company reports, combines several weak
+signals into one score, and holds a basket instead of trusting single signals.
+
+**`RANKING` (decides).** On the last session of each month, take stocks whose median daily turnover over 20 sessions is
+at least Rp500 million, whose price moved on at least 30 of the last 60 sessions, and which have positive equity. Each gets
+the average of three percentile ranks:
+
+| Part | Measured by |
+|---|---|
+| Value | Net income / market value and equity / market value, averaged |
+| Quality | Net income / equity and net income / assets, averaged |
+| Growth | Change in net income from the year before / assets. Without an earlier year: 0.5 |
+
+Buy the best 20 at the next open in equal parts, and replace them after the next month's list. Costs of 0.4% are paid on the share
+replaced. Returns include dividends.
+
+**Bar.** Beats the average eligible stock in both halves, with t ≥ 2.0 over all months.
+
+**What may be known when.** Yahoo gives no publication dates. Annual reports are due three months after the year ends,
+so a figure is used only after four (from 1 May for most). Market value uses real closing prices: the prices used for
+returns are lowered for dividends paid later, which would tell the test who was going to pay them.
+
+**Also reported, not deciding.** Each part alone, and the same score with two price signals added (60-day calm and
+12-month momentum). Those two were already tested on these years, so a good result there proves nothing.
+
+**Known flaws.** Yahoo has about four years of reports, so there are only about 42 months and growth is missing for most
+stocks before May 2024. Only a large advantage can pass on so little data: failing does not show that the idea is wrong.
+Companies that left the exchange are missing, and Yahoo may show restated figures. Quarterly reports go back five quarters, too
+few to test.
+
+**What happens next.** If it passes, it is shown and tracked. If it fails but was ahead overall, the list may be
+shown marked as unproven, and its picks are recorded from the first day so new months can settle it. If it was behind, it is
+not shown. Nothing is tuned.
+
+### Results
+
+Run once on 27 December 2026: 42 months from May 2023 to October 2026, about 275 eligible stocks a month. Per month
+against the average eligible stock, after costs.
+
+| List | All | First half | Second half | t (all) |
+|---|---|---|---|---|
+| `RANKING` | +0.06% | −0.01% | +0.13% | 0.1 |
+| Value alone | −0.30% | −0.67% | +0.06% | −0.5 |
+| Quality alone | +0.15% | +0.57% | −0.28% | 0.2 |
+| Growth alone | −0.40% | −0.21% | −0.58% | −0.7 |
+| With calm and momentum added | +0.56% | +0.61% | +0.50% | 0.7 |
+
+**Not proven, and close to zero.** The list returned 12.2% a year against 10.4% for the average eligible stock, but that gap is
+noise. With 42 months an advantage had to be around 1.5% a month to pass, so this cannot rule out a small one either.
+The version with price signals did best, but those two were chosen knowing these years, so it counts as a lead only.
+
+## Monthly list, tracked from January 2027
+
+Written on 28 December 2026, before the first list. No rule has passed a test, so this one is published as unproven and
+settled by months that have not happened yet.
+
+**`MONTHLY_20`.** `RANKING` with the two price signals: the average of five percentile ranks among eligible stocks, namely value,
+quality, growth, calm (low volatility over 60 sessions) and momentum (return from 12 months ago to 1 month ago). Without enough history a
+price signal counts as 0.5. The best 20 are listed after the last session of each month, bought at the next open in equal parts
+and held until the list changes. Costs of 0.4% are paid on the share replaced.
+
+**What is recorded.** Every eligible stock with its rank and five parts, in `data/performance/monthly.csv`, once. Lists are never
+rewritten. If a list comes late, its result starts at the open after it was recorded, not earlier. A list waits until reports are in for
+95% of the eligible stocks.
+
+**Bar.** Judged once, after 36 finished months: ahead of the average eligible stock in both halves, t ≥ 2.0. The page shows no
+buy, stop or target price, because none was tested. The rule is not changed on the way; a new rule starts a new count.
+
 ## Earnings surprises, recorded from now on
 
 Written on 28 December 2026, before the first fresh report. Old quarters with publication dates are not available for
