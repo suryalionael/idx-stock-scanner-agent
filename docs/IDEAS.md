@@ -143,3 +143,21 @@ agree: +0.21% on average. All 20 were positive, but they share the same months a
 
 Foreign flow is left out, and daily flow data is not worth paying for on this evidence. This covers one rule and one
 holding period; it does not show that foreign flow is useless in every form.
+
+## Earnings surprises, recorded from now on
+
+Written on 28 December 2026, before the first fresh report. Old quarters with publication dates are not available for
+free, so this cannot be tested on the past. The daily job notes each quarterly profit on the day Yahoo first
+shows it, in `data/performance/earnings.csv`.
+
+**Surprise.** Net income minus net income of the same quarter a year earlier, divided by that quarter's revenue.
+
+**`EARNINGS_JUMP`.** Buy at the open after a fresh report is first seen, if its surprise is positive and at or above the
+80th percentile of all surprises recorded for the previous quarter. Only stocks with a median turnover of at least Rp500
+million over 20 sessions. Hold 20 sessions, pay 0.4%, compare with the average liquid stock.
+
+**Bar.** Judged once, after four full quarters of fresh reports and at least 100 trades: positive in both halves and
+t ≥ 2.0. Until then nothing from it reaches the daily list.
+
+**Known limits.** Yahoo can be days later than the company, so part of the reaction may be over. Revenue is missing
+for some companies; they are recorded but not used. Figures stay as first seen, even if restated.
