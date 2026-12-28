@@ -77,6 +77,13 @@ jobs:
           path: data/raw
           key: prices-v2-${{ github.run_id }}
 
+      # Notes each quarterly report the day Yahoo first shows it. A bad day costs nothing: it looks again tomorrow.
+      - name: Record new quarterly earnings
+        if: steps.scan.outputs.published == 'true'
+        continue-on-error: true
+        timeout-minutes: 20
+        run: python -m stock_scanner.earnings
+
       - name: Weekly backtest
         if: steps.scan.outputs.published == 'true'
         run: |
@@ -96,6 +103,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/performance/signals_archive.csv data/performance/signal_results.csv data/performance/picks.csv \
+                  data/performance/earnings.csv \
                   data/published/backtest.json data/published/financials
           if ! git diff --cached --quiet; then
             git commit -m "data: signals $(date +%F) [skip ci]"
