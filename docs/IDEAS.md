@@ -143,3 +143,39 @@ agree: +0.21% on average. All 20 were positive, but they share the same months a
 
 Foreign flow is left out, and daily flow data is not worth paying for on this evidence. This covers one rule and one
 holding period; it does not show that foreign flow is useless in every form.
+
+## Combined ranking
+
+Written before any result was seen. It differs from everything above: it uses company reports, combines several weak
+signals into one score, and holds a basket instead of trusting single signals.
+
+**`RANKING` (decides).** On the last session of each month, take stocks whose median daily turnover over 20 sessions is
+at least Rp500 million, whose price moved on at least 30 of the last 60 sessions, and which have positive equity. Each gets
+the average of three percentile ranks:
+
+| Part | Measured by |
+|---|---|
+| Value | Net income / market value and equity / market value, averaged |
+| Quality | Net income / equity and net income / assets, averaged |
+| Growth | Change in net income from the year before / assets. Without an earlier year: 0.5 |
+
+Buy the best 20 at the next open in equal parts, and replace them after the next month's list. Costs of 0.4% are paid on the share
+replaced. Returns include dividends.
+
+**Bar.** Beats the average eligible stock in both halves, with t ≥ 2.0 over all months.
+
+**What may be known when.** Yahoo gives no publication dates. Annual reports are due three months after the year ends,
+so a figure is used only after four (from 1 May for most). Market value uses real closing prices: the prices used for
+returns are lowered for dividends paid later, which would tell the test who was going to pay them.
+
+**Also reported, not deciding.** Each part alone, and the same score with two price signals added (60-day calm and
+12-month momentum). Those two were already tested on these years, so a good result there proves nothing.
+
+**Known flaws.** Yahoo has about four years of reports, so there are only about 42 months and growth is missing for most
+stocks before May 2024. Only a large advantage can pass on so little data: failing does not show that the idea is wrong.
+Companies that left the exchange are missing, and Yahoo may show restated figures. Quarterly reports go back five quarters, too
+few to test.
+
+**What happens next.** If it passes, it is shown and tracked. If it fails but was ahead overall, the list may be
+shown marked as unproven, and its picks are recorded from the first day so new months can settle it. If it was behind, it is
+not shown. Nothing is tuned.
