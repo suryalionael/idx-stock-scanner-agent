@@ -44,9 +44,62 @@ few stocks that multiplied in price; most of those trades lost money (win rates 
 `CALM_UPTREND` is the most interesting: it gained a similar amount in both periods and won about
 half its trades. It still needs more new data before it can be told apart from luck.
 
-## Next: foreign flow
+## Test on 2010–2021
 
-Fixed before any flow data was downloaded.
+Written before any result from these years was seen. Every earlier test here used prices from 2022 on,
+so these years are new to all rules. The test is run once and nothing is tuned afterwards.
+
+**`CALM_LIST` (decides).** On the last session of each month, take stocks whose median daily turnover over
+20 sessions is at least Rp500 million and whose price moved on at least 30 of the last 60 sessions. Keep the
+20% least volatile over 60 sessions, then those above their 200-day average, then the 10 calmest. Buy at the
+next open, hold 60 sessions, pay 0.4%.
+
+It is *proven* only if all three hold:
+
+1. it beats the average liquid stock in both 2010–2015 and 2016–2021;
+2. t ≥ 2.0 over all months;
+3. following it returns more per year than the IHSG plus 2% for dividends.
+
+**Cash rule.** Same list, but no new picks when the IHSG closes the month below its 200-day average. Cash earns
+nothing. It is *useful* only if the Sharpe ratio is higher and the worst fall is smaller in both halves.
+
+**Also reported, not deciding.** `CALM_UPTREND` as first tested (daily, 60 sessions), and the live
+`PRE_MARKUP` and `BREAKOUT` rules at the 20 sessions the backtest chose for them.
+
+**Known flaw.** Yahoo only has stocks that are still listed. Companies that failed are missing, which makes
+every result here look better than it was. The comparison with the average liquid stock suffers less,
+because both sides miss the same failures. The comparison with the IHSG suffers fully.
+
+### Results
+
+Run once on 27 December 2026 with 592 stocks. Numbers are per trade against the average liquid stock, after costs.
+
+| Rule | 2010–2015 | 2016–2021 | t (all) | Result |
+|---|---|---|---|---|
+| `CALM_LIST` | +3.49% | −1.83% | 0.9 | **Not proven**: lost in the second half |
+| `CALM_UPTREND` | +2.76% | −2.64% | 0.1 | Same pattern |
+| `PRE_MARKUP` | +0.53% | +0.37% | 2.2 | Small gain in both halves |
+| `BREAKOUT` | +3.02% | +2.74% | 5.1 | Strong gain in both halves |
+
+`CALM_LIST` returned 13.6% a year against 8.2% for the IHSG without dividends, but its picks
+beat the average liquid stock by only 0.9% per trade (t 0.9), and missing failed companies flatter all of this.
+
+**Cash rule: not useful by the test above.** It cut the worst fall from −37% to −23% and the yearly return from
+13.6% to 11.0%. The ride was smoother only in 2016–2021.
+
+### Looking closer at Breakout (after the fact, so a lead and not proof)
+
+- It beat the average in 11 of 12 years from 2010 to 2021. It has not since: −0.25% per trade from October 2022, t −0.3.
+- The gain came from rare big winners. Capping every gain at 30% leaves +0.12%.
+- The published target and stop cut those winners off. On the same 2010–2021 signals the plan averaged +1.9% per
+  trade and holding for 20 sessions +4.0%. Since 2022 both lost: −0.7% and −0.4%.
+
+Breakout stays off the daily list because it has not worked for four years, not because it never did. Its signals
+are still recorded on the Track record page.
+
+## Foreign flow
+
+The rule and the bar were fixed before any flow data was downloaded and have not changed since.
 
 | Idea | Rule |
 |---|---|
@@ -55,8 +108,38 @@ Fixed before any flow data was downloaded.
 **Bar.** Beats the average of the same 200 stocks after 0.4% costs with t ≥ 2.0, over at least 12
 periods. Nothing is tuned, so all periods are used at once.
 
-**Data.** Index Alpha's `foreign-flow` endpoint gives one total per stock per date range and goes back to
-January 2025. The IDX website has this data too but refuses automated requests, so it is not used.
-Run it from the *Foreign flow test* workflow. Raw downloads are not published.
+**Data.** [Dataset-Saham-IDX](https://github.com/wildangunawan/Dataset-Saham-IDX) by wildangunawan, commit
+`bc0ac77`, accessed 27 December 2026: 958 stocks, 29 July 2019 to 21 February 2025. The data belongs to PT Bursa
+Efek Indonesia (https://idx.co.id) and the dataset is CC BY-NC 4.0, so it is used for this non-commercial test only
+and only the summary is published. It replaces the paid Index Alpha data planned at first, which starts in 2025.
+
+**Settled after checking the files for gaps, before computing any return:**
+
+- Opening prices are missing on about 70% of stock-days, so a trade buys at the next session's average price
+  instead of its open.
+- Daily moves use the dataset's previous close, which is restated for splits. Dividends are not included.
+- Net buying is shares bought minus shares sold by foreigners, times that day's average price, on the regular market.
+
+**Also reported, not deciding.** Each half of the period, the 20% with the most foreign selling, and the average
+over all 20 possible start days.
+
+**Known flaw.** Only three files end early, so most companies that left the exchange are missing.
 
 **If it passes,** daily flow data is worth paying for. **If not,** it is left out.
+
+### Results
+
+Run once on 27 December 2026: 66 periods from August 2019 to December 2024, 2,636 trades. Average per trade against the
+same 200 stocks, after costs.
+
+| Group | All | To April 2022 | From May 2022 | t (all) |
+|---|---|---|---|---|
+| Most foreign buying | +0.26% | −0.04% | +0.56% | 0.7 |
+| Most foreign selling | +0.22% | | | 0.7 |
+
+**Not proven.** It beat the average in 48% of periods. The stocks foreigners sold most did as well as the ones they
+bought most, so the direction of foreign flow told us almost nothing over the next 20 sessions. The other start days
+agree: +0.21% on average. All 20 were positive, but they share the same months and are not 20 separate confirmations.
+
+Foreign flow is left out, and daily flow data is not worth paying for on this evidence. This covers one rule and one
+holding period; it does not show that foreign flow is useless in every form.

@@ -32,6 +32,7 @@ MOVER_SESSIONS = 10
 MOVERS_PER_SIDE = 15
 MIN_TURNOVER = 500_000_000
 CLOSED_PICKS_SHOWN = 20
+LIST_RULES = ("PRE_MARKUP",)     # Breakout worked until 2021 but not since: docs/IDEAS.md
 RULE_NAMES = ("BREAKOUT", "PRE_MARKUP", "SCALPING_HIGH")
 _FUNDAMENTALS = ("pe_ratio", "pbv", "roe_pct", "der", "eps", "div_yield_pct", "revenue_growth_pct",
                  "profit_growth_pct", "public_float_pct")
@@ -78,13 +79,12 @@ def short_list(stocks: list[dict], rules: dict) -> list[dict]:
     """Best swing setups. Rules that lost in the backtest are left out."""
     picks = [
         s for s in stocks
-        if s["signal"] in ("BREAKOUT", "PRE_MARKUP")
+        if s["signal"] in LIST_RULES
         and rules.get(s["signal"], {}).get("status") != "losing"
         and s.get("final_status") not in EXCLUDED_STATUSES
         and s.get("trade_setup_status") == "active"
     ]
-    proven = {r for r, v in rules.items() if v.get("status") == "proven"}
-    picks.sort(key=lambda s: (s["signal"] not in proven, -(s.get("quality_adjusted_score") or 0)))
+    picks.sort(key=lambda s: -(s.get("quality_adjusted_score") or 0))
     return picks[:MAX_PICKS]
 
 
@@ -319,7 +319,8 @@ def export(base: Path, out: Path, raw_dir: Path | None = None) -> None:
         })
     _write(out / "track.json", {
         "from": f"{archive['signal_date'].min():%Y-%m-%d}", "to": scan["scan_date"], "cost": COST,
-        "holds": list(HOLDS), "rules": track_summary(trades, daily), "ideas": _optional(published / "ideas.json"),
+        "holds": list(HOLDS), "rules": track_summary(trades, daily), "ideas": _optional(published / "ideas.json"), "older": _optional(published / "older.json"),
+        "flow": _optional(published / "flow.json"),
         "recent": [{"date": f"{r['date']:%Y-%m-%d}", "ticker": code(r["ticker"]), "rule": r["rule"],
                     **{f"r{h}": r[f"ret_{h}"] for h in HOLDS}, **{f"i{h}": r[f"ihsg_{h}"] for h in HOLDS}}
                    for r in (trades.sort_values("date", ascending=False).to_dict("records") if len(trades) else [])

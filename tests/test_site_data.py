@@ -20,18 +20,12 @@ def stock(**kw):
             "trade_setup_status": "active", **kw}
 
 
-def test_short_list_drops_losing_rules_and_failed_filters():
-    good = stock()
-    stocks = [good, stock(signal="BREAKOUT"), stock(final_status="excluded_fundamental"),
+def test_short_list_drops_breakout_losing_rules_and_failed_filters():
+    good, better = stock(), stock(quality_adjusted_score=9)
+    stocks = [good, better, stock(signal="BREAKOUT"), stock(final_status="excluded_fundamental"),
               stock(trade_setup_status="low_rr"), stock(signal="WATCH")]
-    rules = {"BREAKOUT": {"status": "losing"}, "PRE_MARKUP": {"status": "unproven"}}
-    assert site_data.short_list(stocks, rules) == [good]
-
-
-def test_proven_rules_come_first():
-    a, b = stock(quality_adjusted_score=9), stock(signal="BREAKOUT", quality_adjusted_score=6)
-    rules = {"BREAKOUT": {"status": "proven"}, "PRE_MARKUP": {"status": "unproven"}}
-    assert site_data.short_list([a, b], rules) == [b, a]
+    assert site_data.short_list(stocks, {"BREAKOUT": {"status": "proven"}}) == [better, good]
+    assert site_data.short_list(stocks, {"PRE_MARKUP": {"status": "losing"}}) == []
 
 
 def test_track_record_counts_costs_and_mirrors_the_index():

@@ -12,7 +12,7 @@ const PriceChart = lazy(() => import('../charts').then((m) => ({ default: m.Pric
 
 function matches(list: StockLine[], q: string): StockLine[] {
   const s = q.trim().toUpperCase()
-  if (!s) return list.filter((x) => x.tags.includes('BREAKOUT') || x.tags.includes('PRE_MARKUP'))
+  if (!s) return list.filter((x) => x.tags.includes('PRE_MARKUP'))
   const starts = list.filter((x) => x.ticker.startsWith(s))
   const rest = list.filter((x) => !x.ticker.startsWith(s) && x.name.toUpperCase().includes(s))
   return [...starts, ...rest].slice(0, 40)
