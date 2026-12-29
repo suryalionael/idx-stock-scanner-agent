@@ -2,11 +2,12 @@ name: Daily scan
 
 # One job: scan, archive and evaluate signals, publish the site data, send WhatsApp.
 # The scan targets the last session that has closed, so a late start is harmless and
-# the second run only does work if the first one failed.
+# the later runs only do work if the earlier ones failed.
 on:
   schedule:
     - cron: "37 10 * * 1-5"   # 17:37 WIB, Mon-Fri, after the close
     - cron: "17 22 * * 1-5"   # 05:17 WIB, Tue-Sat, retry
+    - cron: "47 2 * * 2-6"    # 09:47 WIB, Tue-Sat, last try: Yahoo can still lack the session at 05:17
   workflow_dispatch:
     inputs:
       force:

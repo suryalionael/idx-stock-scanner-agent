@@ -7,7 +7,7 @@ A rule-based scanner for the Indonesia Stock Exchange that is honest about wheth
 ## How it works
 
 ```
-GitHub Actions, 17:37 WIB (retry 05:17)
+GitHub Actions, 17:37 WIB (retry 05:17, 09:47)
   scan → archive and evaluate signals → site data → WhatsApp
                                           │
                                  site-data branch (one commit)
